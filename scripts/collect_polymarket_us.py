@@ -140,7 +140,11 @@ def pull_history(row):
 def collect_history(df):
     (DATA / "history").mkdir(parents=True, exist_ok=True)
     now = pd.Timestamp.now(tz="UTC")
-    todo = df[df.start.notna() & (df.start < now - pd.Timedelta(hours=5))]
+    todo = df[df.start.notna() & (df.start < now - pd.Timedelta(hours=5))].copy()
+    # moneylines first, then full-game spreads/totals, then the rest
+    pri = {"moneyline": 0, "full_game_winner": 0, "full_game_spread": 1, "full_game_total": 1}
+    todo["pri"] = todo["type"].map(lambda t: next((v for k, v in pri.items() if t.endswith(k)), 2))
+    todo = todo.sort_values(["pri", "start"])
     print(f"history: {len(todo)} markets", flush=True)
     n = 0
     with ThreadPoolExecutor(16) as ex:
