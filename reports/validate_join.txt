@@ -1,0 +1,9 @@
+KXNBAGAME markets 3858 mismatch 4 (0.10%)
+              event                       ticker team_espn   k  y home away home_score away_score
+72    25OCT10BOSTOR  KXNBAGAME-25OCT10BOSTOR-TOR       TOR NaN  0  TOR  BOS        107        105
+311   25OCT10ORLPHI  KXNBAGAME-25OCT10ORLPHI-ORL       ORL NaN  0  PHI  ORL         98        128
+1962  25OCT10BOSTOR  KXNBAGAME-25OCT10BOSTOR-BOS       BOS NaN  1  TOR  BOS        107        105
+3186  25OCT10ORLPHI  KXNBAGAME-25OCT10ORLPHI-PHI       PHI NaN  1  PHI  ORL         98        128
+KXNFLGAME markets 1188 mismatch 0 (0.00%)
+KXNBASPREAD markets 32647 mismatch 0 (0.00%)
+KXNFLSPREAD markets 11878 mismatch 0 (0.00%)
