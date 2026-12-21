@@ -42,3 +42,19 @@ def cluster_sum(df: pd.DataFrame, col: str, cluster: str = "event", n_boot: int 
         stats[i:i + m] = g[rng.integers(0, n, size=(m, n))].sum(1)
     return dict(n_clusters=n, point=g.sum(), lo=np.quantile(stats, 0.025), hi=np.quantile(stats, 0.975),
                 p_le0=float((stats <= 0).mean()))
+
+
+def fair_price_null(q: np.ndarray, pnl_obs_total: float, fee: np.ndarray, stake: float = 100.0,
+                    n_sim: int = N_BOOT, seed: int = 0) -> float:
+    """P-value of the observed total PnL under H0: each contract was fairly priced
+    (outcome ~ Bernoulli(price paid), independent across entries). Unlike the
+    resampling bootstrap this can produce the rare losses a favorite strategy
+    never happened to suffer in-sample. Valid only for ~1 entry per game."""
+    q = np.asarray(q, float); fee = np.asarray(fee, float)
+    rng = np.random.default_rng(seed)
+    tot = np.empty(n_sim)
+    for i in range(0, n_sim, 1000):
+        m = min(1000, n_sim - i)
+        o = (rng.random((m, len(q))) < q).astype(float)
+        tot[i:i + m] = (stake / q * (o - q - fee)).sum(1)
+    return float((tot >= pnl_obs_total).mean())

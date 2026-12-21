@@ -20,55 +20,56 @@ sys.path.insert(0, str(ROOT))
 from sportsmodel.backtest import data as D
 from sportsmodel.backtest.common import tips, label_sample, league_of
 from sportsmodel.backtest.fees import fee_per_contract, TAKER, MAKER
-from sportsmodel.backtest.bootstrap import cluster_ratio
+from sportsmodel.backtest.bootstrap import cluster_ratio, fair_price_null
 
 OUT = Path(__import__("os").environ.get("SM_OUT", ROOT / "reports")); OUT.mkdir(exist_ok=True)
 SERIES = sys.argv[1:] or ["KXNBAGAME", "KXNBASPREAD", "KXNFLGAME", "KXNFLSPREAD"]
 BINS = [0, .05, .10, .15, .20, .30, .40, .50, .60, .70, .80, .85, .90, .95, 1.0001]
 
 
-def load_series(series):
+def cent_table(series):
+    """Aggregate every pre/live trade to (event, phase, taker-side price in cents).
+    All per-trade quantities (taker / maker pnl incl. fees) are summed in SQL."""
     glob = str(D.DATA / "enriched" / series / "*.parquet")
-    df = duckdb.sql(f"""
-        select event, ticker, y, ts, yes_price, count, taker_yes, phase
-        from read_parquet('{glob}') where phase in ('pre','live')
-          and yes_price > 0 and yes_price < 1""").df()
-    return df
+    fee = lambda r: f"(ceil(round({r}*{100}*q*(1-q)*100, 6))/100/{100})"
+    return duckdb.sql(f"""
+        with t as (
+          select event, phase, count::double c,
+                 case when taker_yes=1 then yes_price else 1-yes_price end::double q,
+                 case when taker_yes=1 then y else 1-y end::double o
+          from read_parquet('{glob}')
+          where phase in ('pre','live') and yes_price > 0 and yes_price < 1)
+        select event, phase, cast(round(q*100) as int) qc,
+               count(*) n, sum(c) c, sum(c*q) cq, sum(c*o) co,
+               sum(c*(o-q-{fee(TAKER)})) t_pnl, sum(c*q) t_cost,
+               sum(c*(q-o-{fee(MAKER)})) m_pnl, sum(c*(1-q)) m_cost
+        from t group by 1,2,3""").df()
 
 
 def a1(series, tp):
     lg = league_of(series)
-    df = load_series(series)
+    df = cent_table(series)
     df = df.join(tp[["tip"]], on="event", how="inner")
     df = label_sample(df, lg)
     df = df[~df["preseason"]]
-    q = np.where(df.taker_yes == 1, df.yes_price, 1 - df.yes_price).astype(float)
-    o = np.where(df.taker_yes == 1, df.y, 1 - df.y).astype(float)
-    c = df["count"].astype(float).values
-    df["q"] = q
-    df["c"] = c
-    df["t_pnl"] = c * (o - q - fee_per_contract(q, TAKER))
-    df["t_cost"] = c * q
-    df["m_pnl"] = c * (q - o - fee_per_contract(q, MAKER))
-    df["m_cost"] = c * (1 - q)
-    df["cq"] = c * q; df["co"] = c * o
+    df["q"] = df.qc / 100
     df["bin"] = pd.cut(df["q"], BINS, right=True, include_lowest=True)
+    df.drop(columns="bin").to_parquet(OUT / f"a1_cents_{series}.parquet")
     rows = []
     for (smp, ph, b), g in df.groupby(["sample", "phase", "bin"], observed=True):
         if g["c"].sum() == 0:
             continue
-        r = dict(series=series, sample=smp, phase=ph, bin=str(b), n_trades=len(g),
+        r = dict(series=series, sample=smp, phase=ph, bin=str(b), n_trades=int(g.n.sum()),
                  contracts=g.c.sum(), avg_price=g.cq.sum() / g.c.sum(), win_rate=g.co.sum() / g.c.sum())
         t = cluster_ratio(g, "t_pnl", "t_cost"); m = cluster_ratio(g, "m_pnl", "m_cost", seed=1)
         r.update(n_games=t["n_clusters"], taker_roi=t["point"], taker_lo=t["lo"], taker_hi=t["hi"],
                  maker_roi=m["point"], maker_lo=m["lo"], maker_hi=m["hi"], maker_p_le0=m["p_le0"])
         rows.append(r)
-    # pooled longshot-fade maker strategy: taker bought side priced <= X
     pooled = []
     for X in (0.05, 0.10, 0.15, 0.20, 0.30):
         for smp in ("discovery", "holdout"):
             for ph in ("pre", "live", "both"):
-                g = df[(df["sample"] == smp) & (df.q <= X) & ((df.phase == ph) | (ph == "both"))]
+                g = df[(df["sample"] == smp) & (df.q <= X + 1e-9) & ((df.phase == ph) | (ph == "both"))]
                 if not len(g):
                     continue
                 m = cluster_ratio(g, "m_pnl", "m_cost", seed=2)
@@ -124,6 +125,7 @@ def a2(series, tp, X_grid=(0.05, 0.10, 0.15, 0.20, 0.30), deltas=(60, 10), stake
         return e, pd.DataFrame()
     e = label_sample(e, lg)
     e = e[~e.preseason]
+    is_game = "GAME" in series
     res = []
     for (dm, X, smp), g in e.groupby(["delta", "X", "sample"]):
         b = cluster_ratio(g, "pnl", "cost", seed=3)
@@ -131,7 +133,9 @@ def a2(series, tp, X_grid=(0.05, 0.10, 0.15, 0.20, 0.30), deltas=(60, 10), stake
         res.append(dict(series=series, delta_min=dm, X=X, sample=smp, n_entries=len(g), n_games=b["n_clusters"],
                         avg_price=g.q.mean(), win_rate=g.o.mean(), roi=b["point"], lo=b["lo"], hi=b["hi"],
                         p_le0=b["p_le0"], total_pnl_at_100=g.pnl.sum(),
-                        roi_medfill=bm["point"], lo_medfill=bm["lo"], hi_medfill=bm["hi"]))
+                        roi_medfill=bm["point"], lo_medfill=bm["lo"], hi_medfill=bm["hi"],
+                        p_fair_null=(fair_price_null(g.q.values, g.pnl.sum(), fee_per_contract(g.q.values, TAKER))
+                                     if is_game else np.nan)))
     return e, pd.DataFrame(res)
 
 

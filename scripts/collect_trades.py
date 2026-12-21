@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 from sportsmodel.kalshi.client import KalshiPublic
 
 SERIES = sys.argv[1:] or ["KXNBAGAME", "KXNFLGAME", "KXNBASPREAD", "KXNFLSPREAD"]
-k = KalshiPublic(per_sec=18.0)
+k = KalshiPublic(per_sec=12.0)
 CUTOFF = pd.Timestamp(k.cutoff()["trades_created_ts"])
 
 
@@ -59,11 +59,16 @@ for s in SERIES:
     mk["hist"] = mk["_historical"]
     mk["vol"] = pd.to_numeric(mk["volume_fp"], errors="coerce").fillna(0)
     (ROOT / "data" / "trades" / s).mkdir(parents=True, exist_ok=True)
+    mode = __import__("os").environ.get("MODE", "all")  # all | hist | live
+    if mode == "hist":
+        mk = mk[mk["hist"]]
+    elif mode == "live":
+        mk = mk[~mk["hist"]]
     todo = list(mk.itertuples())
     t0 = time.time(); n_done = 0; n_tr = 0
-    with ThreadPoolExecutor(14) as ex:
+    with ThreadPoolExecutor(8) as ex:
         futs = [ex.submit(fetch, s, r) for r in todo]
         for f in as_completed(futs):
             n_tr += f.result(); n_done += 1
             if n_done % 200 == 0 or n_done == len(todo):
-                print(f"{s} {n_done}/{len(todo)} markets, {n_tr:,} trades, {time.time()-t0:.0f}s", flush=True)
+                print(f"{s} {n_done}/{len(todo)} markets, {n_tr:,} trades, {time.time()-t0:.0f}s, 429s={getattr(k, 'n429', 0)}", flush=True)

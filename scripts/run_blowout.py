@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 from sportsmodel.backtest import data as D
 from sportsmodel.backtest.common import label_sample
 from sportsmodel.backtest.fees import fee_per_contract, TAKER
-from sportsmodel.backtest.bootstrap import cluster_ratio
+from sportsmodel.backtest.bootstrap import cluster_ratio, fair_price_null
 
 OUT = Path(__import__("os").environ.get("SM_OUT", ROOT / "reports")); OUT.mkdir(exist_ok=True)
 CFG = {
@@ -35,6 +35,7 @@ CFG = {
     "nfl": dict(B1_T=[900, 480, 240, 120], B1_D=[7, 9, 14, 17], B2_D=[14, 17, 21]),
 }
 LAGS = [15, 30, 60, 120]
+B1_ONLY = bool(__import__("os").environ.get("B1_ONLY"))
 STAKE = 100.0
 REL_BINS = [-np.inf, -10, -5, 0, 5, 10, np.inf]
 
@@ -144,6 +145,8 @@ def summarize(df, keys, tag):
         r.update(n_fills=len(g), n_games=b["n_clusters"], avg_price=g.q.mean(), win_rate=g.o.mean(),
                  implied_edge=(g.o - g.q).mean(), roi=b["point"], lo=b["lo"], hi=b["hi"], p_le0=b["p_le0"],
                  total_pnl_at_100=g.pnl.sum(), roi_medfill=bm["point"], lo_medfill=bm["lo"], hi_medfill=bm["hi"])
+        if tag == "B1":  # one entry per game -> fair-price null is valid
+            r["p_fair_null"] = fair_price_null(g.q.values, g.pnl.sum(), fee_per_contract(g.q.values, TAKER))
         rows.append(r)
     return pd.DataFrame(rows)
 
@@ -160,7 +163,7 @@ def main(league):
         if plays is None:
             continue
         gm = raw_event(gm_s, league, ev_g[key], gr) if key in ev_g else None
-        sp = raw_event(sp_s, league, ev_s[key], gr) if key in ev_s else None
+        sp = raw_event(sp_s, league, ev_s[key], gr) if (key in ev_s and not B1_ONLY) else None
         o1, o2 = run_event(league, key, gr, plays, gm, sp)
         tip = plays.wallclock.iloc[0]
         for r in o1: r["tip"] = tip
@@ -187,6 +190,9 @@ def main(league):
 
 if __name__ == "__main__":
     res = [main(lg) for lg in (sys.argv[1:] or ["nba", "nfl"])]
-    pd.concat([r[0] for r in res]).to_csv(OUT / "b1_comeback_fade.csv", index=False)
-    pd.concat([r[1] for r in res]).to_csv(OUT / "b2_blowout_ladder.csv", index=False)
-    pd.concat([r[2] for r in res]).to_csv(OUT / "b2_blowout_ladder_by_quarter.csv", index=False)
+    tag = "_".join(sys.argv[1:]) if sys.argv[1:] else "all"
+    pd.concat([r[0] for r in res]).to_csv(OUT / f"b1_comeback_fade_{tag}.csv", index=False)
+    if B1_ONLY:
+        sys.exit(0)
+    pd.concat([r[1] for r in res]).to_csv(OUT / f"b2_blowout_ladder_{tag}.csv", index=False)
+    pd.concat([r[2] for r in res]).to_csv(OUT / f"b2_blowout_ladder_by_quarter_{tag}.csv", index=False)

@@ -18,7 +18,7 @@ def one(args):
     out = D.DATA / "enriched" / series / f"{D.game_key(ev)}.parquet"
     if out.exists():
         return 0
-    r = D.enriched_event(series, league, ev, lag_s=30.0)
+    r = D.enriched_event(series, league, ev, lag_s=30.0 if league == "nba" else 60.0)
     if r is None:
         return 0
     tr = r[0]

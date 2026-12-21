@@ -30,15 +30,41 @@ class RateLimiter:
             self.next_t = now + self.min_interval
 
 
+class TokenBucket:
+    """Kalshi rate limit: 600-token bucket refilling ~200/s; live /markets/trades
+    costs 50 tokens per call, /historical/* 10 (from x-ratelimit-* headers)."""
+    def __init__(self, rate: float = 170.0, capacity: float = 550.0):
+        self.rate, self.cap = rate, capacity
+        self.tokens = capacity
+        self.t = time.monotonic()
+        self.lock = threading.Lock()
+
+    def take(self, cost: float) -> None:
+        while True:
+            with self.lock:
+                now = time.monotonic()
+                self.tokens = min(self.cap, self.tokens + (now - self.t) * self.rate)
+                self.t = now
+                if self.tokens >= cost:
+                    self.tokens -= cost
+                    return
+                wait = (cost - self.tokens) / self.rate
+            time.sleep(wait)
+
+
+def call_cost(path: str) -> int:
+    return 50 if path.startswith("/markets/trades") else 10
+
+
 class KalshiPublic:
     def __init__(self, per_sec: float = 8.0):
         self.s = requests.Session()
-        self.rl = RateLimiter(per_sec)
+        self.bucket = TokenBucket()
 
     def get(self, path: str, params: dict | None = None) -> dict:
-        backoff = 1.0
-        for attempt in range(8):
-            self.rl.wait()
+        backoff = 0.5
+        for attempt in range(12):
+            self.bucket.take(call_cost(path))
             try:
                 r = self.s.get(BASE + path, params=params, timeout=30)
             except requests.RequestException:
@@ -47,7 +73,10 @@ class KalshiPublic:
                 return r.json()
             if r.status_code == 404:
                 return {}
-            if r.status_code in (429, 500, 502, 503, 504):
+            if r.status_code == 429:
+                self.n429 = getattr(self, "n429", 0) + 1
+                time.sleep(backoff); backoff = min(backoff * 1.5, 20); continue
+            if r.status_code in (500, 502, 503, 504):
                 time.sleep(backoff); backoff = min(backoff * 2, 60); continue
             r.raise_for_status()
         raise RuntimeError(f"giving up on {path} {params}")
