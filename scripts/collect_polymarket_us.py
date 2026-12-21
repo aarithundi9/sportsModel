@@ -23,7 +23,7 @@ LEAGUES = ("nba-", "nfl-")
 
 class Limiter:
     """Simple spacing limiter: public limit is 20 req/s/IP; stay well under."""
-    def __init__(self, per_sec=12):
+    def __init__(self, per_sec=15):
         self.gap, self.lock, self.next = 1.0 / per_sec, threading.Lock(), 0.0
 
     def wait(self):
@@ -53,38 +53,71 @@ def get(path, **params):
     return {"_error": "retries"}
 
 
-def collect_events():
-    rows, seen = [], set()
-    for closed in ("true", "false"):
+KEEP = ("moneyline", "full_game_winner", "full_game_spread", "full_game_total",
+        "game_winning_margin", "first_half_spread", "first_half_total", "first_half_winner")
+
+
+def list_events():
+    """Event list endpoint only embeds each event's main market; we just need slugs here."""
+    evs, seen = [], set()
+    for tag, closed in [(t, c) for t in ("nba", "nfl") for c in ("true", "false")]:
         off = 0
         while True:
-            d = get("/events", limit=500, offset=off, closed=closed)
-            evs = d.get("events", [])
-            if not evs:
+            d = get("/events", limit=100, offset=off, closed=closed, tagSlug=tag)
+            page = d.get("events", [])
+            if "_error" in d:
+                print("list error", tag, closed, off, d, flush=True)
+            if not page:
                 break
-            for e in evs:
+            for e in page:
                 ss = e.get("seriesSlug") or ""
-                if not ss.startswith(LEAGUES) or e["slug"] in seen:
-                    continue
-                seen.add(e["slug"])
-                for m in e.get("markets") or []:
-                    rows.append({
-                        "event_slug": e["slug"], "series": ss, "league": ss.split("-")[0],
-                        "title": e.get("title"), "start": e.get("startTime"),
-                        "game_id": e.get("gameId"), "sportradar_id": e.get("sportradarGameId"),
-                        "slug": m.get("slug"), "type": m.get("sportsMarketType"),
-                        "line": m.get("line"), "question": m.get("question"),
-                        "closed": m.get("closed"), "outcome_prices": m.get("outcomePrices"),
-                        "outcomes": m.get("outcomes"),
-                        "sides": json.dumps(m.get("marketSides")) if m.get("marketSides") else None,
-                    })
-            off += len(evs)
-            print(f"closed={closed} offset={off} kept_markets={len(rows)}", flush=True)
+                if ss.startswith(LEAGUES) and e.get("gameId") and e["slug"] not in seen:
+                    seen.add(e["slug"])
+                    evs.append({"event_slug": e["slug"], "series": ss, "start": e.get("startTime")})
+            off += len(page)
+        print(f"tag={tag} closed={closed} events={len(evs)}", flush=True)
+    return pd.DataFrame(evs)
+
+
+def event_markets(slug):
+    """Event detail carries every market (spreads, totals, props); keep game-level ones."""
+    d = get(f"/events/slug/{slug}")
+    e = d.get("event")
+    if not e:
+        return []
+    rows = []
+    for m in e.get("markets") or []:
+        t = m.get("sportsMarketType") or ""
+        if not t.endswith(KEEP):
+            continue
+        sides = m.get("marketSides") or []
+        rows.append({
+            "event_slug": slug, "series": e.get("seriesSlug"), "title": e.get("title"),
+            "start": e.get("startTime"), "game_id": e.get("gameId"),
+            "sportradar_id": e.get("sportradarGameId"),
+            "slug": m.get("slug"), "type": t, "line": m.get("line"),
+            "question": m.get("question"), "closed": m.get("closed"),
+            "outcomes": m.get("outcomes"), "outcome_prices": m.get("outcomePrices"),
+            "long_side": next((x.get("description") for x in sides if x.get("long")), None),
+            "short_side": next((x.get("description") for x in sides if not x.get("long")), None),
+        })
+    return rows
+
+
+def collect_events():
+    ev = list_events()
+    DATA.mkdir(parents=True, exist_ok=True)
+    rows = []
+    with ThreadPoolExecutor(4) as ex:
+        for i, r in enumerate(ex.map(event_markets, ev.event_slug)):
+            rows += r
+            if i % 200 == 0:
+                print(f"detail {i}/{len(ev)} markets={len(rows)}", flush=True)
     df = pd.DataFrame(rows)
     df["start"] = pd.to_datetime(df["start"], utc=True, errors="coerce")
-    DATA.mkdir(parents=True, exist_ok=True)
+    df["league"] = df["series"].str.split("-").str[0]
     df.to_parquet(DATA / "markets.parquet", index=False)
-    print(df.groupby(["league", "type"]).size().to_string())
+    print(df.groupby(["league", "type"]).size().to_string(), flush=True)
     return df
 
 
@@ -110,7 +143,7 @@ def collect_history(df):
     todo = df[df.start.notna() & (df.start < now - pd.Timedelta(hours=5))]
     print(f"history: {len(todo)} markets", flush=True)
     n = 0
-    with ThreadPoolExecutor(6) as ex:
+    with ThreadPoolExecutor(16) as ex:
         for res in ex.map(pull_history, todo.itertuples()):
             n += 1
             if n % 500 == 0 or (isinstance(res, str) and res.startswith("err")):
