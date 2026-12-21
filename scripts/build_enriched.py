@@ -18,6 +18,9 @@ def one(args):
     out = D.DATA / "enriched" / series / f"{D.game_key(ev)}.parquet"
     if out.exists():
         return 0
+    mk = D.markets(series); mk = mk[mk.event_ticker == ev]
+    if not all((D.DATA / "trades" / series / f"{t}.parquet").exists() for t in mk.ticker):
+        return 0  # incomplete download: build later
     r = D.enriched_event(series, league, ev, lag_s=30.0 if league == "nba" else 60.0)
     if r is None:
         return 0

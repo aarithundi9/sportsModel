@@ -43,12 +43,13 @@ class TokenBucket:
         while True:
             with self.lock:
                 now = time.monotonic()
-                self.tokens = min(self.cap, self.tokens + (now - self.t) * self.rate)
+                elapsed = min(max(now - self.t, 0.0), 10.0)  # robust to clock jumps (VM pause/migration)
+                self.tokens = max(0.0, min(self.cap, self.tokens + elapsed * self.rate))
                 self.t = now
                 if self.tokens >= cost:
                     self.tokens -= cost
                     return
-                wait = (cost - self.tokens) / self.rate
+                wait = min((cost - self.tokens) / self.rate, 1.0)
             time.sleep(wait)
 
 

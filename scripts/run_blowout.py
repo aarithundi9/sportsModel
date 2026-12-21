@@ -97,6 +97,7 @@ def run_event(league, key, gr, plays, gm, sp):
                         continue
                     q, o, ts, qm = f
                     out1.append(dict(event=key, lag=lag, T=T, D=Dd, lead=abs(mh[i]), secs_left=sl[i], via=via,
+                                     ticker=(lt[0] if via == "leader_yes" else tt[0]), t0=t0,
                                      q=q, o=o, pnl=entry(q, o), pnl_med=entry(qm, o), cost=STAKE,
                                      fill_delay=(ts - t0).total_seconds()))
         # ---- B2
@@ -121,6 +122,7 @@ def run_event(league, key, gr, plays, gm, sp):
                             continue
                         q, o, ts, qm = f
                         out2.append(dict(event=key, lag=lag, D=Dd, L=L, period=period, secs_left=sl[i],
+                                         ticker=tk, t0=t0,
                                          team_grp=grp, k=k, rel=k - L, side="yes" if side else "no",
                                          q=q, o=o, pnl=entry(q, o), pnl_med=entry(qm, o), cost=STAKE))
     return out1, out2
