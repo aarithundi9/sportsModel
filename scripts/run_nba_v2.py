@@ -46,14 +46,18 @@ def ll(y, p):
 
 def gbm_fit(tr, sigma0):
     tr = tr.assign(d=sigma0 * stats.norm.ppf(np.clip(tr.p_pre, .01, .99)))
-    rows = tr.sample(n=min(len(tr), 120_000), random_state=1)
+    # Bug fix (post hoc, documented): the first version let each game contribute ~760 nearly
+    # identical rows, so trees memorised game outcomes from the game-constant inputs (d, L).
+    # Now: at most 12 grid rows per game, and leaves must pool many games.
+    rows = tr.groupby("game", group_keys=False).apply(lambda g: g.sample(min(len(g), 12), random_state=1))
     rep = 8
     X = rows.loc[rows.index.repeat(rep)].reset_index(drop=True)
     X["k"] = np.round(X.M + rng.uniform(-30, 30, len(X))) + 0.5
     y = (X.M_reg <= X.k).astype(int)
     X["k_minus_M"] = X.k - X.M
-    clf = HistGradientBoostingClassifier(max_iter=400, learning_rate=0.08, max_leaf_nodes=63,
-                                         min_samples_leaf=200, random_state=0)
+    clf = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, max_leaf_nodes=31,
+                                         min_samples_leaf=1500, l2_regularization=1.0,
+                                         random_state=0)
     clf.fit(X[FEATS + ["k_minus_M"]], y)
     return clf
 
