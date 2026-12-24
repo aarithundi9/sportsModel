@@ -8,8 +8,9 @@ live, from data available at decision time, and logged before the outcome is kno
 - **Data:** the recorder polls the full book (top 10 levels, cumulative shares traded, last
   trade) about every 10 seconds for core markets, plus best bid/ask for every market about
   every 15 seconds.
-- **Maker orders:** our resting order joins the back of the queue: all size already displayed
-  at our price when it is placed is ahead of us.
+- **Maker orders:** our resting order joins the back of the queue: all size displayed at our
+  price or better, at the first book snapshot after placement, is ahead of us. The order is
+  active from that snapshot on.
   - It fills only when a later book snapshot shows the cumulative shares traded went up and
     the last trade printed at our price or through it. The new volume first works off the
     queue ahead of us; whatever is left fills us.
@@ -58,3 +59,12 @@ live, from data available at decision time, and logged before the outcome is kno
 - **S1 counts as working if:** ROI CI lower bound > 0 *and* adverse selection doesn't
   explain it.
 - No parameter changes mid-run. Any change is a new pre-registration with a fresh count.
+
+## Amendments before the first live run (2026-12-24)
+
+- Queue rule: "at our price" became "at our price or better". Trades must eat the better
+  levels before reaching ours, so this is the more conservative reading.
+- Live detection uses Polymarket's event `period` (Q1 … OT; NS before tip, FT after) because
+  its `liveStartTime` field stays empty. Found by checking the first night of recorded data.
+- Both changes were made after replaying that one night through the tracker, which checked
+  that the code runs. Strategy rules, thresholds and sizes are unchanged.

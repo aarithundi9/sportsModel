@@ -1,0 +1,106 @@
+"""Synthetic checks of the paper trader's rules (run: python -m pytest tests/test_paper.py or python tests/test_paper.py)."""
+from datetime import datetime, timezone
+from pathlib import Path
+import tempfile
+from sportsmodel.live.paper import Paper
+
+
+class W:
+    def __init__(self):
+        self.rows = []
+
+    def add(self, s, r):
+        self.rows += [(s, x) for x in r]
+
+    def get(self, s):
+        return [x for t, x in self.rows if t == s]
+
+
+def mk():
+    w = W()
+    p = Paper(w, set(), Path(tempfile.mkdtemp()) / "st.json")
+    return w, p
+
+
+def ts():
+    return datetime.now(timezone.utc)
+
+
+EV = "nba-cha-orl-2026-12-23"
+LIVE = dict(event=EV, period="Q2", closed=False)
+
+
+def book(m, bid, ask, vol, ltp, bq=100, aq=100):
+    return dict(market=m, bid_px1=bid, bid_qty1=bq, ask_px1=ask, ask_qty1=aq, shares_traded=vol, last_trade_px=ltp)
+
+
+def test_s1_fill_after_queue():
+    w, p = mk()
+    p.feed("pm_events", [LIVE])
+    m = "aec-" + EV
+    p.feed("pm_quotes", [dict(event=EV, market=m, type="basketball_team_full_game_winner", bid=0.04, ask=0.05, fee_coef=0.11)])
+    o = w.get("paper_orders")[0]
+    assert o["side"] == "sell" and abs(o["px"] - 0.06) < 1e-9 and o["long"] == "yes"
+    assert m in p.watch
+    # activation: ask levels at <= 0.06 are ahead of us: 0.05 x100 and 0.06 x50
+    p.feed("pm_book", [dict(market=m, bid_px1=0.04, bid_qty1=10, ask_px1=0.05, ask_qty1=100, ask_px2=0.06, ask_qty2=50,
+                            shares_traded=1000, last_trade_px=0.05)])
+    assert w.get("paper_orders")[1]["queue_ahead"] == 150
+    # 100 traded at 0.05: not at our price -> no fill, queue unchanged
+    p.feed("pm_book", [book(m, 0.04, 0.06, 1100, 0.05)])
+    assert not w.get("paper_fills")
+    # 200 more traded, last at 0.06 -> 150 works off queue, 50 fill us
+    p.feed("pm_book", [book(m, 0.05, 0.06, 1300, 0.06)])
+    f = w.get("paper_fills")
+    assert len(f) == 1 and abs(f[0]["qty"] - 50) < 1e-6 and abs(f[0]["cost_ps"] - 0.94) < 1e-9
+
+
+def test_s1_no_side_and_cancel():
+    w, p = mk()
+    p.feed("pm_events", [LIVE])
+    m = "asc-" + EV + "-pos-10pt5"
+    p.feed("pm_quotes", [dict(event=EV, market=m, type="basketball_team_full_game_spread", bid=0.93, ask=0.95, fee_coef=0.11)])
+    o = w.get("paper_orders")[0]
+    assert o["long"] == "no" and o["side"] == "buy" and abs(o["px"] - 0.92) < 1e-9
+    p.feed("pm_quotes", [dict(event=EV, market=m, type="basketball_team_full_game_spread", bid=0.80, ask=0.82, fee_coef=0.11)])
+    assert w.get("paper_orders")[-1]["action"] == "cancel" and m not in p.watch
+    # one order per market per game
+    p.feed("pm_quotes", [dict(event=EV, market=m, type="basketball_team_full_game_spread", bid=0.93, ask=0.95, fee_coef=0.11)])
+    assert len([o for o in w.get("paper_orders") if o["action"] == "place"]) == 1
+
+
+def test_s1_ignores_pregame_and_props():
+    w, p = mk()
+    p.feed("pm_events", [dict(LIVE, period="NS")])
+    p.feed("pm_quotes", [dict(event=EV, market="aec-" + EV, type="basketball_team_full_game_winner", bid=0.04, ask=0.05)])
+    p.feed("pm_events", [LIVE])
+    p.feed("pm_quotes", [dict(event=EV, market="x", type="basketball_player_points", bid=0.04, ask=0.05)])
+    assert not w.get("paper_orders")
+
+
+def test_s2_leader():
+    w, p = mk()
+    p.feed("pm_events", [LIVE])
+    p.feed("pm_quotes", [dict(event=EV, market="aec-" + EV, type="basketball_team_full_game_winner", bid=0.10, ask=0.11, fee_coef=0.11)])
+    # ORL (home, 2nd team = NO side) leads by 12 with 150 s left
+    row = dict(league="nba", state="in", period=4, clock=150.0, home="ORL", away="CHA", home_score=100, away_score=88)
+    p.feed("espn", [row, row])
+    f = [x for x in w.get("paper_fills") if x["strat"] == "S2"]
+    assert len(f) == 1 and f[0]["side"] == "sell" and abs(f[0]["cost_ps"] - 0.90) < 1e-9
+    assert abs(f[0]["fee"] - 0.11 * f[0]["qty"] * 0.9 * 0.1) < 1e-3
+
+
+def test_s3_cross_venue():
+    w, p = mk()
+    ev = "nfl-jax-dal-2026-12-24"
+    p.feed("pm_events", [dict(event=ev, period="Q3", closed=False)])
+    p.feed("kalshi", [dict(event="KXNFLGAME-26DEC24JACDAL", ticker="KXNFLGAME-26DEC24JACDAL-JAC", yes_bid=0.60, yes_ask=0.62, ts=ts())])
+    p.feed("pm_quotes", [dict(event=ev, market="aec-" + ev, type="football_team_full_game_winner", bid=0.55, ask=0.56, fee_coef=0.11)])
+    f = [x for x in w.get("paper_fills") if x["strat"] == "S3"]
+    assert len(f) == 1 and f[0]["side"] == "buy"   # 0.56 + fee 0.027 <= 0.61 - 0.02
+
+
+if __name__ == "__main__":
+    for k, v in list(globals().items()):
+        if k.startswith("test_"):
+            v(); print("ok", k)

@@ -73,11 +73,17 @@ class Writer:
     def __init__(self, out: Path, flush_s=300):
         self.out, self.flush_s = out, flush_s
         self.buf, self.lock, self.last = {}, threading.Lock(), time.monotonic()
+        self.listeners = []   # e.g. the paper trader; each sees every row as it is recorded
 
     def add(self, stream, rows):
         if rows:
             with self.lock:
                 self.buf.setdefault(stream, []).extend(rows)
+            for f in self.listeners:
+                try:
+                    f(stream, rows)
+                except Exception:
+                    log.exception("listener %s", stream)
 
     def maybe_flush(self, force=False):
         if not force and time.monotonic() - self.last < self.flush_s:
@@ -104,8 +110,9 @@ def px(q):
 
 
 class Polymarket:
-    def __init__(self, w: Writer):
+    def __init__(self, w: Writer, watch: set | None = None):
         self.w, self.http = w, Http(per_sec=12)   # public limit 20 req/s per IP
+        self.watch = watch if watch is not None else set()   # extra markets to book-poll (paper orders)
         self.events = {}        # slug -> start time
         self.last_q = {}        # market slug -> (bid, ask)
         self.core = {}          # event slug -> [market slugs]
@@ -201,7 +208,9 @@ class Polymarket:
                             self.events.pop(slug, None); continue
                     if is_live:
                         live.append(slug)
-                self.poll_books([m for s in live for m in self.core.get(s, [])])
+                books = [m for s in live for m in self.core.get(s, [])]
+                books += [m for m in list(self.watch) if m not in books]
+                self.poll_books(books)
             except Exception:
                 log.exception("pm loop")
             stop.wait(5)
@@ -300,13 +309,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.environ.get("SM_LIVE", "data_live"))
     ap.add_argument("--flush", type=int, default=300)
+    ap.add_argument("--no-paper", action="store_true", help="record only, no paper trading")
     ap.add_argument("--run-for", type=int, default=0, help="seconds; 0 = forever")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     w = Writer(Path(a.out), a.flush)
+    watch = set()
+    if not a.no_paper:
+        from sportsmodel.live.paper import Paper
+        w.listeners.append(Paper(w, watch, Path(a.out) / "paper_state.json").feed)
     stop = threading.Event()
-    threads = [threading.Thread(target=c(w).run, args=(stop,), daemon=True, name=c.__name__)
-               for c in (Polymarket, Kalshi, Espn)]
+    srcs = [Polymarket(w, watch), Kalshi(w), Espn(w)]
+    threads = [threading.Thread(target=c.run, args=(stop,), daemon=True, name=type(c).__name__)
+               for c in srcs]
     for t in threads:
         t.start()
     t0 = time.time()
