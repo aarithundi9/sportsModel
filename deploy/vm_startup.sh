@@ -12,7 +12,7 @@ apt-get install -y python3-venv git
 id sm >/dev/null 2>&1 || useradd -m -s /bin/bash sm
 mkdir -p /var/sm/live
 
-git config --global --add safe.directory "$APP"   # the checkout is owned by the service user
+git config --system --add safe.directory "$APP"   # the checkout is owned by the service user
 if [ ! -d "$APP/.git" ]; then
   git clone --depth 1 -b "$BRANCH" https://github.com/aarithundi9/sportsModel "$APP"
 else
