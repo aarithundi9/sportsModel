@@ -53,6 +53,7 @@ class Paper:
         self.done = set(json.loads(state_file.read_text())) if state_file.exists() else set()
         self.kal = {}         # (pair frozenset, team) -> (mid, ts)
         self.ev_by_pair = {}  # (league, frozenset) -> event slug
+        self.ml = {}          # event -> its moneyline market slug (not always aec-{event}: e.g. '-v2')
 
     # ---------- plumbing ----------
     def feed(self, stream, rows):
@@ -95,6 +96,8 @@ class Paper:
             q = dict(bid=r.get("bid"), ask=r.get("ask"), type=r.get("type") or "", event=r["event"],
                      fee=r.get("fee_coef") or 0.0)
             self.quotes[r["market"]] = q
+            if q["type"].endswith(("moneyline", "full_game_winner")):
+                self.ml[r["event"]] = r["market"]
             if self.live.get(r["event"]):
                 self.s1_check(r["market"], q)
                 if q["type"].endswith(("moneyline", "full_game_winner")) and r["event"].startswith("nfl-"):
@@ -114,7 +117,7 @@ class Paper:
             self.kal[team] = ((r["yes_bid"] + r["yes_ask"]) / 2, r["ts"])
         for (lg, pair), ev in list(self.ev_by_pair.items()):
             if lg == "nfl" and self.live.get(ev):
-                self.s3_check(ev, f"aec-{ev}")
+                self.s3_check(ev, self.ml.get(ev))
 
     def on_espn(self, rows):
         for r in rows:
@@ -206,7 +209,7 @@ class Paper:
 
     # ---------- taker helpers (S2, S3) ----------
     def taker_buy(self, strat, ev, team_yes: bool, why: dict):
-        mk = f"aec-{ev}"
+        mk = self.ml.get(ev)
         q = self.quotes.get(mk)
         if not q or q["bid"] is None or q["ask"] is None:
             self.skip(strat, ev, "no_quote"); return

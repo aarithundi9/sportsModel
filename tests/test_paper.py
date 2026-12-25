@@ -100,6 +100,19 @@ def test_s3_cross_venue():
     assert len(f) == 1 and f[0]["side"] == "buy"   # 0.56 + fee 0.027 <= 0.61 - 0.02
 
 
+
+
+def test_moneyline_v2_slug():
+    w, p = mk()
+    ev = "nba-mia-bos-2026-12-25"
+    p.feed("pm_events", [dict(event=ev, period="Q4", closed=False)])
+    p.feed("pm_quotes", [dict(event=ev, market="aec-" + ev + "-v2", type="basketball_team_full_game_winner", bid=0.01, ask=0.02, fee_coef=0.11)])
+    row = dict(league="nba", state="in", period=4, clock=100.0, home="BOS", away="MIA", home_score=130, away_score=80)
+    p.feed("espn", [row])
+    f = [x for x in w.get("paper_fills") if x["strat"] == "S2"]
+    assert len(f) == 1 and f[0]["market"].endswith("-v2") and f[0]["side"] == "sell"
+
+
 if __name__ == "__main__":
     for k, v in list(globals().items()):
         if k.startswith("test_"):

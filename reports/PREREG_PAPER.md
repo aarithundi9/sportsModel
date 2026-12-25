@@ -68,3 +68,7 @@ live, from data available at decision time, and logged before the outcome is kno
   its `liveStartTime` field stays empty. Found by checking the first night of recorded data.
 - Both changes were made after replaying that one night through the tracker, which checked
   that the code runs. Strategy rules, thresholds and sizes are unchanged.
+- 2026-12-25, code bug fix (no rule change): the tracker looked up each game's moneyline as
+  `aec-{event}`, but some games use `aec-{event}-v2`. S2 (MIA @ BOS, lead 50) and S3 (GB @ CHI,
+  BUF @ DEN) skipped those games with "no_quote". It now uses whichever market Polymarket tags
+  as the game's moneyline. Missed trades are not filled in after the fact.
