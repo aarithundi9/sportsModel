@@ -118,3 +118,20 @@ taker:
 - (b) NBA pull-away from +1 minute > 0.
 
 They need a written pre-registration before the current season is loaded.
+
+## Holdout results (one shot, pre-registered in `PREREG_FV_UPGRADE.md`)
+
+Code: `scripts/test_crossings_holdout.py`. NBA, current season through 2026-12-20, 418 games.
+97.5% CIs (Bonferroni over 2 tests).
+
+| Test | Discovery | Holdout | Result |
+|---|---|---|---|
+| **C1:** jumps ≥12¢, edge from p[t+1] | +0.020 | +0.016 [−0.015, +0.048] | fail |
+| **C2:** pull-away from +1 min | +0.010 | +0.007 [−0.006, +0.021] | fail |
+
+**Verdict:**
+- Both point estimates keep the same sign, meaning slight under-reaction, but neither is
+  distinguishable from 0.
+- Even at the point estimates, the effect is below the ≈2.5–3¢ cost of taking liquidity.
+- The NBA moneyline market prices scoring runs and lead changes efficiently enough that
+  neither momentum nor mean reversion is tradable on Kalshi.
