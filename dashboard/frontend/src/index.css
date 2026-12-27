@@ -1,0 +1,18 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-up: #34d399;
+  --color-down: #fb7185;
+  --color-pm: #60a5fa;
+  --color-kalshi: #f59e0b;
+}
+
+html, body, #root { height: 100%; }
+body { @apply bg-zinc-950 text-zinc-200 antialiased; font-feature-settings: "tnum" 1, "cv11" 1; }
+::selection { @apply bg-emerald-500/30; }
+.scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+.scroll-thin::-webkit-scrollbar-thumb { @apply bg-zinc-800 rounded-full; }
+.recharts-tooltip-wrapper { outline: none; }
+@keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
