@@ -83,7 +83,7 @@ def parse(lg, gid, g):
                             r[key + "_a"], r[key + "_b"] = num(parts[0]), num(parts[-1])
                         else:
                             r[key] = num(v)
-    rows = list(per.values())
+        rows.extend(per.values())
     return rows
 
 
