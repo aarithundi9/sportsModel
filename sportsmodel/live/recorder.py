@@ -13,6 +13,13 @@ Streams:
   pm_events  event-level status (period, elapsed, live/ended) at each poll
   kalshi     best bid/ask/last/volume for KX{NBA,NFL}{GAME,SPREAD,TOTAL} markets of today's games
   espn       scoreboard state: status, period, clock, scores, NFL possession/down/distance
+             (every 3 s while a game is live)
+  nba_pbp    NBA's own live play-by-play (cdn.nba.com): each new action once, with our
+             receive time, NBA's own wall-clock time, score, possession and players
+  nba_box    NBA live box score every 30 s: players on court, minutes, points, fouls,
+             team timeouts left and bonus
+  The NBA feed blocks many cloud IPs; if it answers 403 the source logs it and retries
+  every 30 minutes, without affecting the other sources.
 Polling: games are tracked from 3 h before tip until they end; faster once live.
 Usage: python -m sportsmodel.live.recorder --out /var/sm/live
 """
@@ -26,6 +33,7 @@ import requests
 PM = "https://gateway.polymarket.us/v1"
 KAL = "https://api.elections.kalshi.com/trade-api/v2"
 ESPN = "https://site.api.espn.com/apis/site/v2/sports/{}/scoreboard"
+NBA_CDN = "https://cdn.nba.com/static/json/liveData"
 KAL_SERIES = ["KXNBAGAME", "KXNBASPREAD", "KXNBATOTAL", "KXNFLGAME", "KXNFLSPREAD", "KXNFLTOTAL"]
 GAME_SLUG = re.compile(r"^(nba|nfl)-[a-z]+-[a-z]+-\d{4}-\d{2}-\d{2}$")
 log = logging.getLogger("recorder")
@@ -302,7 +310,96 @@ class Espn:
                 live |= bool(self.poll("nfl", "football/nfl"))
             except Exception:
                 log.exception("espn loop")
-            stop.wait(10 if live else 120)
+            stop.wait(3 if live else 120)
+
+
+class NbaCdn:
+    def __init__(self, w: Writer):
+        self.w, self.lim = w, Limiter(per_sec=4)
+        self.s = requests.Session()
+        self.s.headers.update({"User-Agent": "Mozilla/5.0", "Referer": "https://www.nba.com/",
+                               "Accept": "application/json"})
+        self.last_action, self.next_box, self.blocked = {}, {}, 0
+
+    def get(self, path):
+        self.lim.wait()
+        try:
+            r = self.s.get(f"{NBA_CDN}/{path}", timeout=10)
+        except requests.RequestException:
+            return None, 0
+        if r.status_code != 200:
+            return None, r.status_code
+        try:
+            return r.json(), 200
+        except ValueError:
+            return None, -1
+
+    def pbp(self, gid):
+        d, _ = self.get(f"playbyplay/playbyplay_{gid}.json")
+        acts = ((d or {}).get("game") or {}).get("actions") or []
+        ts, last, rows = now(), self.last_action.get(gid, -1), []
+        for a in acts:
+            n = a.get("actionNumber", -1)
+            if n <= last:
+                continue
+            rows.append(dict(ts=ts, game_id=gid, action_number=n, order=a.get("orderNumber"),
+                             period=a.get("period"), clock=a.get("clock"),
+                             time_actual=a.get("timeActual"), team=a.get("teamTricode"),
+                             person_id=a.get("personId"), player=a.get("playerNameI"),
+                             action_type=a.get("actionType"), sub_type=a.get("subType"),
+                             description=a.get("description"), score_home=a.get("scoreHome"),
+                             score_away=a.get("scoreAway"), possession=a.get("possession"),
+                             shot_result=a.get("shotResult")))
+        if rows:
+            self.last_action[gid] = max(r["action_number"] for r in rows)
+            self.w.add("nba_pbp", rows)
+
+    def box(self, gid):
+        d, _ = self.get(f"boxscore/boxscore_{gid}.json")
+        g = (d or {}).get("game") or {}
+        ts, rows = now(), []
+        for side in ("homeTeam", "awayTeam"):
+            t = g.get(side) or {}
+            for pl in t.get("players") or []:
+                st = pl.get("statistics") or {}
+                rows.append(dict(ts=ts, game_id=gid, side=side[:4], team=t.get("teamTricode"),
+                                 timeouts_left=t.get("timeoutsRemaining"), in_bonus=t.get("inBonus"),
+                                 period=g.get("period"), game_clock=g.get("gameClock"),
+                                 person_id=pl.get("personId"), name=pl.get("nameI"),
+                                 oncourt=pl.get("oncourt"), starter=pl.get("starter"),
+                                 minutes=st.get("minutes"), points=st.get("points"),
+                                 rebounds=st.get("reboundsTotal"), assists=st.get("assists"),
+                                 fouls=st.get("foulsPersonal"), plus_minus=st.get("plusMinusPoints")))
+        self.w.add("nba_box", rows)
+
+    def run(self, stop):
+        games, next_sb = [], 0.0
+        while not stop.is_set():
+            try:
+                if time.time() >= next_sb:
+                    d, code = self.get("scoreboard/todaysScoreboard_00.json")
+                    if d is None:
+                        self.blocked += 1
+                        if self.blocked in (1, 3) or self.blocked % 20 == 0:
+                            log.warning("nba cdn scoreboard failed (HTTP %s), attempt %d", code, self.blocked)
+                        next_sb = time.time() + (1800 if self.blocked >= 3 else 60)
+                        games = []
+                    else:
+                        if self.blocked or not games:
+                            log.info("nba cdn ok")
+                        self.blocked = 0
+                        games = [(g["gameId"], g.get("gameStatus")) for g in d["scoreboard"]["games"]]
+                        next_sb = time.time() + 60
+                live = [gid for gid, st in games if st == 2]
+                for gid in live:
+                    self.pbp(gid)
+                    if time.time() >= self.next_box.get(gid, 0):
+                        self.box(gid)
+                        self.next_box[gid] = time.time() + 30
+            except Exception:
+                log.exception("nba cdn loop")
+                live = []
+            stop.wait(2 if live else 30)
 
 
 def main():
@@ -319,7 +416,7 @@ def main():
         from sportsmodel.live.paper import Paper
         w.listeners.append(Paper(w, watch, Path(a.out) / "paper_state.json").feed)
     stop = threading.Event()
-    srcs = [Polymarket(w, watch), Kalshi(w), Espn(w)]
+    srcs = [Polymarket(w, watch), Kalshi(w), Espn(w), NbaCdn(w)]
     threads = [threading.Thread(target=c.run, args=(stop,), daemon=True, name=type(c).__name__)
                for c in srcs]
     for t in threads:
