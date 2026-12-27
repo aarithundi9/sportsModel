@@ -55,6 +55,36 @@ def game_list() -> pd.DataFrame:
     return g.sort_values("start", ascending=False).reset_index(drop=True)
 
 
+_MODELS: dict = {}
+
+
+def model_prob(lg: str, sc: pd.DataFrame, pm: pd.DataFrame, ka: pd.DataFrame, start) -> pd.Series:
+    """In-game fair value for the away team: the margin model (sportsmodel/fairvalue/margin.py,
+    parameters fit on the discovery seasons), anchored on the market's last pregame price."""
+    import json
+    from sportsmodel.fairvalue.margin import MarginModel
+    if lg not in _MODELS:
+        f = S.DATA / "model" / f"{lg}_margin_params.json"
+        _MODELS[lg] = MarginModel(**json.loads(f.read_text())) if f.exists() else None
+    mdl = _MODELS[lg]
+    if mdl is None or sc.empty or not start:
+        return pd.Series(np.nan, index=sc.index)
+    st = pd.Timestamp(start)
+    pre = None
+    for df, col in ((pm, "pm"), (ka, "kalshi")):
+        if len(df):
+            w = df[(df.ts < st) & (df.ts >= st - pd.Timedelta(minutes=30))]
+            if len(w):
+                pre = float(w[col].median())
+                break
+    if pre is None:
+        return pd.Series(np.nan, index=sc.index)
+    q = 720 if lg == "nba" else 900
+    per = pd.to_numeric(sc.period, errors="coerce")
+    secs = np.where(per <= 4, (4 - per) * q + sc.clock.fillna(0), 0).clip(0)
+    return pd.Series(mdl.p_over(sc.margin.values, secs, mdl.d_from_p(pre)), index=sc.index).round(4)
+
+
 def kalshi_event(lg: str, away: str, home: str, y: str, mo: str, d: str) -> str:
     return f"KX{lg.upper()}GAME-{y[2:]}{MON[int(mo) - 1]}{d}"
 
@@ -110,6 +140,7 @@ def timeline(event: str) -> dict:
         es["margin"] = es.away_score - es.home_score
         sc = es.drop_duplicates(["home_score", "away_score", "period"]).sort_values("ts")[
             ["ts", "period", "clock", "away_score", "home_score", "margin"]]
+        sc["model"] = model_prob(lg, sc, pm, ka, meta.get("start"))
 
     # merge prices on a 30 s grid for charting
     series = []
@@ -122,7 +153,7 @@ def timeline(event: str) -> dict:
             allp = allp[allp.index <= sc.ts.max() + pd.Timedelta(minutes=3)]
         grid = allp.resample("30s").last().ffill()
         if len(sc):
-            s2 = sc.set_index("ts")[["margin", "away_score", "home_score", "period"]].resample("30s").last().ffill()
+            s2 = sc.set_index("ts")[["margin", "away_score", "home_score", "period", "model"]].resample("30s").last().ffill()
             grid = grid.join(s2, how="left").ffill()
         series = S.records(grid.reset_index())
 

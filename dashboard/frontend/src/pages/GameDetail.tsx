@@ -7,7 +7,7 @@ import { STRAT_COLORS, cents, dateTime, marketName, money, num, time, tone } fro
 import { Badge, Card, Empty, ErrorBox, Page, Skeleton, Stat, Table, Tabs, td } from '../components/ui'
 import { Legend, TooltipBox, axis, grid } from '../components/chart'
 
-type Point = { ts: string; pm?: number | null; kalshi?: number | null; margin?: number | null; away_score?: number | null; home_score?: number | null; period?: string | null }
+type Point = { ts: string; pm?: number | null; kalshi?: number | null; model?: number | null; margin?: number | null; away_score?: number | null; home_score?: number | null; period?: string | null }
 type Detail = {
   meta: { event: string; league: string; matchup: string; start?: string; score?: string | null; period?: string; finished?: boolean; ml_market?: string }
   series: Point[]; fills: Fill[]; orders: { ts: string; strat: string; action: string; market: string; side: string; px: number; reason?: string }[]
@@ -50,8 +50,8 @@ export default function GameDetail() {
         <Stat label={`${away} win price`} value={cents(chart.rows.find(r => r.pm != null || r.kalshi != null)?.pm ?? chart.rows[0]?.kalshi)} sub="first recorded, Polymarket" />
       </div>
 
-      <Card title={`Price of ${away} to win`} subtitle={`Polymarket mid vs Kalshi mid, 30-second steps. Bars below: ${away} lead (positive) or deficit.`}
-        right={<Legend items={[{ label: 'Polymarket', color: '#60a5fa' }, { label: 'Kalshi', color: '#f59e0b' }, ...Object.keys(STRAT_COLORS).filter(k => chart.marks.some(x => x.strat === k)).map(k => ({ label: `${k} fill`, color: STRAT_COLORS[k] }))]} />}>
+      <Card title={`Price of ${away} to win`} subtitle={`Polymarket mid vs Kalshi mid vs our fair-value model (score + time + pregame price), 30-second steps. Bars below: ${away} lead (positive) or deficit.`}
+        right={<Legend items={[{ label: 'Polymarket', color: '#60a5fa' }, { label: 'Kalshi', color: '#f59e0b' }, ...(chart.rows.some(r => r.model != null) ? [{ label: 'Model', color: '#e4e4e7', dashed: true }] : []), ...Object.keys(STRAT_COLORS).filter(k => chart.marks.some(x => x.strat === k)).map(k => ({ label: `${k} fill`, color: STRAT_COLORS[k] }))]} />}>
         {chart.rows.length ? (
           <div>
             <ResponsiveContainer width="100%" height={340}>
@@ -65,10 +65,11 @@ export default function GameDetail() {
                   const p = payload[0].payload as Point & { t: number; f?: Fill }
                   if (p.f) return <TooltipBox title={`${p.f.strat} fill · ${time(p.f.ts)}`} rows={[{ label: 'Side', value: p.f.side }, { label: 'Price', value: cents(p.f.px) }, { label: 'P&L', value: money(p.f.pnl, 2) }]} />
                   return <TooltipBox title={`${time(p.ts)}${p.period ? ` · ${p.period}` : ''}`} rows={[
-                    { label: 'Polymarket', value: cents(p.pm), color: '#60a5fa' }, { label: 'Kalshi', value: cents(p.kalshi), color: '#f59e0b' },
+                    { label: 'Polymarket', value: cents(p.pm), color: '#60a5fa' }, { label: 'Kalshi', value: cents(p.kalshi), color: '#f59e0b' }, ...(p.model != null ? [{ label: 'Model', value: cents(p.model), color: '#e4e4e7' }] : []),
                     ...(p.away_score != null ? [{ label: 'Score', value: `${away} ${p.away_score} – ${p.home_score} ${home}` }] : [])]} />
                 }} />
                 <Line dataKey="pm" stroke="#60a5fa" strokeWidth={1.8} dot={false} isAnimationActive={false} connectNulls />
+                <Line dataKey="model" stroke="#e4e4e7" strokeWidth={1.2} strokeDasharray="4 3" dot={false} isAnimationActive={false} connectNulls />
                 <Line dataKey="kalshi" stroke="#f59e0b" strokeWidth={1.3} dot={false} isAnimationActive={false} strokeOpacity={0.85} connectNulls />
                 {Object.keys(STRAT_COLORS).map(k => {
                   const pts = chart.marks.filter(x => x.strat === k)
