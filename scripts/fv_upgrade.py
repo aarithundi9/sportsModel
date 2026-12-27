@@ -248,8 +248,36 @@ def validation(lg):
     print("selected:", sel + ("+A" if anc else ""))
 
 
+def holdout_nfl():
+    """One-shot H-F1 (PREREG_FV_UPGRADE.md, addition 2026-12-27)."""
+    flag = D.DATA / "model" / "nfl_fvu_holdout_RUN"
+    if flag.exists():
+        sys.exit("H-F1 already run once: " + flag.read_text())
+    F = pd.read_parquet(D.DATA / "model" / "nfl_fvu_fit_discovery.parquet")
+    _, S = build("nfl", "holdout")
+    S.to_parquet(D.DATA / "model" / "nfl_fvu_score_holdout.parquet", index=False)
+    print(f"NFL holdout: fit games {F.game.nunique()}, scored games {S.game.nunique()}, minutes {len(S)}")
+    L = {}
+    for nm in ("F0", "F1"):
+        mdl = Model("nfl", nm, False).fit(F)
+        L[nm] = ll(mdl.p_home(S), S.y.values)
+        print(nm, "params", [round(float(t), 4) for t in mdl.v])
+    g = S.game.values
+    r = boot_diff(L["F1"], L["F0"], g)
+    res = "PASS" if r[2] < 0 else "FAIL"
+    print("H-F1  F1 - F0:", fmt(r), "->", res)
+    late = (S.secs_left.values / T["nfl"]) <= 0.05
+    print("  last 5%%  F1 - F0: %s" % fmt(boot_diff(L["F1"][late], L["F0"][late], g[late])))
+    lm = ll(S.p_mkt.values, S.y.values)
+    for nm in ("F0", "F1"):
+        print("  info %s - market: all %s | last 5%% %s" % (nm, fmt(boot_diff(L[nm], lm, g)),
+              fmt(boot_diff(L[nm][late], lm[late], g[late]))))
+    flag.write_text(f"{pd.Timestamp.now('UTC')} {res} {fmt(r)}")
+
+
 if __name__ == "__main__":
     stage = sys.argv[1]
-    for lg in sys.argv[2:] or ["nba", "nfl"]:
-        if stage == "validation":
-            validation(lg)
+    if stage == "holdout":
+        holdout_nfl()
+    for lg in (sys.argv[2:] or ["nba", "nfl"]) if stage == "validation" else []:
+        validation(lg)

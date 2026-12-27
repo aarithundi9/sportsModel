@@ -44,3 +44,34 @@ Log loss of P(home wins) on the Kalshi minute grid, regulation only. 95% game-cl
 - For NBA, the remaining gap is small, about 0.01 log loss. It is concentrated in the last
   2–3 minutes, where intentional fouling, timeouts and free throws make the Normal margin
   model a poor fit. A late-game possession simulator is the natural next model.
+
+## One-shot 2026-season test of F1 (pre-registered 2026-12-27)
+
+The fit used all 280 discovery games. Scoring used 220 NFL games of the 2026 season, through
+2026-12-20.
+
+| | Diff | 95% CI | Result |
+|---|---|---|---|
+| **H-F1:** F1 − F0, log loss | −0.0047 | [−0.0097, +0.0010] | **fail** (CI crosses 0) |
+| Last 5% of regulation | −0.0180 | [−0.0568, +0.0253] | info |
+| F0 − market | +0.0180 | [+0.0071, +0.0294] | info |
+| F1 − market | +0.0132 | [+0.0015, +0.0267] | info |
+
+**The refit expected-points curve is almost unchanged:**
+- g = −0.14 + 2.03·z + 2.62·z² − 0.93·late_down;
+- that is about +0.5 points at the team's own 25-yard line and +4.5 at the opponent's goal
+  line.
+
+**Reading:**
+- The improvement is the same size in both samples: −0.0042 on validation and −0.0047 on the
+  2026 season.
+- But neither sample alone clears the bar, so under the pre-registration F0 stays the NFL
+  model.
+- **Post hoc, for information only:** pooling both samples by inverse variance gives about
+  −0.0045 ± 0.0022, z ≈ −2.0. That says field position is probably worth about 0.005 log
+  loss. The pre-registered rule is still a fail.
+- Even with F1, the model is 0.013 log loss behind the market. The market knows more than
+  ball position, e.g. timeouts, the quarterback and the matchup.
+
+**What would settle it:** forward games. A fixed-design rerun on games after 2026-12-20 needs
+about 200 more games, which is roughly the rest of this season plus the playoffs.
