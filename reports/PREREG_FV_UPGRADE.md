@@ -92,3 +92,22 @@ These run on the holdout once, with a Bonferroni split over 2.
 
 Neither is tradable as a taker in discovery. These tests ask whether the under-reaction is
 real, not whether it pays.
+
+## Addition 2026-12-27: one-shot test of F1 on the 2026 NFL season
+
+Written after the validation result (F1 − F0 = −0.0042 [−0.0111, +0.0031] on 88 games, not
+adopted) and before any 2026-season data is scored.
+
+- **Data:** NFL games from 2026-09-09 through 2026-12-20 that have Kalshi minute prices and
+  ESPN play-by-play (220 games). No model has been scored on them before.
+- **Fit:** F0 and F1 refit on all discovery games (train + validation), with the same code
+  and the same definitions as above (`scripts/fv_upgrade.py holdout nfl`).
+- **Single test (H-F1):** log loss of F1 − F0 on the minute grid, regulation only.
+  - Pass if the 95% game-clustered CI is entirely below 0.
+  - Only one test, so no Bonferroni split.
+- **Reported, not tested:**
+  - the same difference in the last 5% of regulation;
+  - F0 − market and F1 − market.
+- **If it passes,** F1 replaces F0 as the NFL fair-value model. If not, F0 stays, and F1 is
+  reported as directionally right but unconfirmed.
+- **No other variant** is tried on these games.
