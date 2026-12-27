@@ -72,3 +72,33 @@ live, from data available at decision time, and logged before the outcome is kno
   `aec-{event}`, but some games use `aec-{event}-v2`. S2 (MIA @ BOS, lead 50) and S3 (GB @ CHI,
   BUF @ DEN) skipped those games with "no_quote". It now uses whichever market Polymarket tags
   as the game's moneyline. Missed trades are not filled in after the fact.
+
+## Addition 2026-12-27: S4 and L1 (written before either has any live data)
+
+**S4, maker "under" on NBA player points props (hypothesis):**
+- **Basis:** `reports/PROPS.md`. In 28 recorded NBA games, the YES ("over") side of player
+  props settled true less often than its mid price.
+  - YES premium = mean(mid − outcome). Pregame +0.7¢ [−1.0, +2.4]; live +1.3¢ [−0.4, +3.1].
+  - Selling YES at the ask averaged +1.5¢ pregame and +2.8¢ live per share, before adverse
+    selection.
+  - Not significant. This paper test is the confirmation.
+- **Markets:** `basketball_player_points` only. The best ask must be in [0.20, 0.80] and the
+  spread at most 3¢.
+- **When:** in the hour before the scheduled start, or while the game is live.
+- **Order:** sell YES at the best ask, i.e. join the queue there. That is the same as buying
+  the under at 1 − ask. Same maker fill model as S1. Risk $50 per order. One order per market;
+  at most 5 open S4 orders per game.
+- **Cancel when:** the mid moves more than 10¢ from our price; the market closes; or the game
+  ends. Pregame orders stay working into the game.
+- **Evaluation:** as for S1, with ROI and adverse selection over 1, 5 and 15 minutes. Pregame
+  and live are reported separately. Decision read after 150 NBA games.
+
+**L1, ladder coherence (measurement only, no trades):**
+- When a player-prop ladder's higher rung bids above the lower rung's ask by more than 0.5¢
+  after taker fees on both legs, log the signal. Then book-poll both legs for 2 minutes, to
+  see whether real size stood behind it.
+- `PROPS.md` found only 16 brief cases in 2,566 ladders, all ≤ 1.4¢. This checks that with
+  order books.
+
+**Change to S1 cancels (code, no rule change):** orders on a market that closes are cancelled
+with reason `market_closed`. Previously such an order would simply never fill.

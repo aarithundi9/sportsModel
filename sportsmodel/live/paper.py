@@ -9,7 +9,7 @@ Settlement and P&L are computed offline (scripts/paper_report.py) from Polymarke
 resolved outcomes, so nothing here needs to know who won.
 """
 from __future__ import annotations
-import json, logging, threading, uuid
+import json, re, time, logging, threading, uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,6 +20,16 @@ S1_TYPES = ("moneyline", "full_game_winner", "team_full_game_spread", "team_full
 S1_MIN, S1_MAX, S1_CANCEL, S1_USD = 0.02, 0.10, 0.15, 50.0
 S2_SECS, S2_LEAD, S2_USD = 180, 10, 100.0
 S3_EDGE, S3_USD, S3_KAL_AGE = 0.02, 50.0, 30.0
+# S4: maker "under" on NBA player points props (sell YES at the best ask), pregame and live
+S4_TYPE = "basketball_player_points"
+S4_LO, S4_HI, S4_MAX_WIDTH, S4_USD = 0.20, 0.80, 0.03, 50.0
+S4_PER_GAME, S4_PRE_MIN, S4_STALE = 5, 60, 0.10
+
+
+LADDER = re.compile(r"^(.+)-gte(\d+)$")
+L1_MIN_EDGE = 0.005   # after fees on both legs, as takers
+L1_WATCH_S = 120      # book-poll both legs for 2 minutes after a signal
+L1_MAX_WATCH = 30
 
 
 def now():
@@ -54,6 +64,10 @@ class Paper:
         self.kal = {}         # (pair frozenset, team) -> (mid, ts)
         self.ev_by_pair = {}  # (league, frozenset) -> event slug
         self.ml = {}          # event -> its moneyline market slug (not always aec-{event}: e.g. '-v2')
+        self.ladder_watch = {}  # market -> time until which its book is polled (ladder signals)
+        self.ladders = {}       # ladder base -> {rung: market}
+        self.start = {}         # event -> scheduled start (datetime)
+        self.over = set()       # events that have finished
 
     # ---------- plumbing ----------
     def feed(self, stream, rows):
@@ -86,27 +100,77 @@ class Paper:
             self.live[r["event"]] = lv
             lg, a, b = event_teams(r["event"])
             self.ev_by_pair[(lg, frozenset([a, b]))] = r["event"]
+            if r.get("start"):
+                try:
+                    self.start[r["event"]] = datetime.fromisoformat(str(r["start"]).replace("Z", "+00:00"))
+                except ValueError:
+                    pass
+            fin = bool(r.get("closed")) or str(r.get("period") or "").startswith(("F", "Post", "Canc"))
+            if fin:
+                self.over.add(r["event"])
             if not lv:
                 for oid, o in list(self.orders.items()):
-                    if o["event"] == r["event"]:
-                        self.cancel(oid, "game_not_live")
+                    if o["event"] == r["event"] and (o["strat"] == "S1" or fin):
+                        self.cancel(oid, "game_not_live" if o["strat"] == "S1" else "game_over")
 
     def on_pm_quotes(self, rows):
         for r in rows:
             q = dict(bid=r.get("bid"), ask=r.get("ask"), type=r.get("type") or "", event=r["event"],
-                     fee=r.get("fee_coef") or 0.0)
+                     fee=r.get("fee_coef") or 0.0,
+                     open=r.get("status") in (None, "MARKET_STATUS_OPEN") and not r.get("closed"))
             self.quotes[r["market"]] = q
+            lm = LADDER.match(r["market"]) if "_player_" in q["type"] else None
+            if lm:
+                self.ladders.setdefault(lm.group(1), {})[int(lm.group(2))] = r["market"]
             if q["type"].endswith(("moneyline", "full_game_winner")):
                 self.ml[r["event"]] = r["market"]
+            if q["type"] == S4_TYPE:
+                self.s4_check(r["market"], q)
             if self.live.get(r["event"]):
                 self.s1_check(r["market"], q)
                 if q["type"].endswith(("moneyline", "full_game_winner")) and r["event"].startswith("nfl-"):
                     self.s3_check(r["event"], r["market"])
             for oid, o in list(self.orders.items()):
-                if o["market"] == r["market"]:
+                if o["market"] != r["market"]:
+                    continue
+                if not q["open"]:
+                    self.cancel(oid, "market_closed"); continue
+                if o["strat"] == "S1":
                     a_l = q["ask"] if o["long"] == "yes" else (1 - q["bid"] if q["bid"] is not None else None)
                     if a_l is not None and a_l > S1_CANCEL:
                         self.cancel(oid, "longshot_above_15c")
+                elif o["strat"] == "S4" and q["bid"] is not None and q["ask"] is not None:
+                    if abs((q["bid"] + q["ask"]) / 2 - o["px"]) > S4_STALE:
+                        self.cancel(oid, "price_moved_10c")
+
+        self.ladder_scan(rows)
+
+    # ---------- L1: player-prop ladder coherence (measurement only, no trades) ----------
+    def ladder_scan(self, rows):
+        t = time.time()
+        for m, until in list(self.ladder_watch.items()):
+            if until < t:
+                self.ladder_watch.pop(m, None)
+                if not any(o["market"] == m for o in self.orders.values()):
+                    self.watch.discard(m)
+        bases = {LADDER.match(r["market"]).group(1) for r in rows
+                 if "_player_" in (r.get("type") or "") and LADDER.match(r["market"])}
+        for base in bases:
+            rungs = sorted(self.ladders.get(base, {}).items())
+            for (klo, mlo), (khi, mhi) in zip(rungs[:-1], rungs[1:]):
+                a, b = self.quotes[mlo], self.quotes[mhi]
+                if not (a["open"] and b["open"]) or a["ask"] is None or b["bid"] is None:
+                    continue
+                th = a["fee"] or 0.11
+                edge = b["bid"] - a["ask"] - th * (a["ask"] * (1 - a["ask"]) + b["bid"] * (1 - b["bid"]))
+                if edge <= L1_MIN_EDGE:
+                    continue
+                self.emit("paper_signals", strat="L1", event=a["event"], market=mlo, market2=mhi,
+                          px=a["ask"], px2=b["bid"], edge=edge, live=bool(self.live.get(a["event"])))
+                if len(self.ladder_watch) < L1_MAX_WATCH:
+                    for mk in (mlo, mhi):
+                        self.ladder_watch[mk] = t + L1_WATCH_S
+                        self.watch.add(mk)
 
     def on_kalshi(self, rows):
         for r in rows:
@@ -166,6 +230,34 @@ class Paper:
         self.emit("paper_orders", action="place", **{k: o[k] for k in
                   ("id", "strat", "event", "market", "mtype", "long", "side", "px", "shares", "cost_ps", "a_long")})
 
+    # ---------- S4: maker under on player points props ----------
+    def s4_check(self, market, q):
+        ev = q["event"]
+        if not ev.startswith("nba-") or ev in self.over or not q["open"]:
+            return
+        if q["bid"] is None or q["ask"] is None or q["ask"] - q["bid"] > S4_MAX_WIDTH + 1e-9:
+            return
+        if not (S4_LO <= q["ask"] <= S4_HI):
+            return
+        live = bool(self.live.get(ev))
+        st = self.start.get(ev)
+        if not live and (st is None or not (0 <= (st - now()).total_seconds() <= S4_PRE_MIN * 60)):
+            return
+        if sum(1 for o in self.orders.values() if o["strat"] == "S4" and o["event"] == ev) >= S4_PER_GAME:
+            return
+        if not self.once(f"S4|{market}"):
+            return
+        p = round(q["ask"], 4)               # join the best ask: sell YES = buy the under
+        cost = 1 - p
+        oid = uuid.uuid4().hex[:12]
+        o = dict(id=oid, strat="S4", event=ev, market=market, mtype=q["type"], long="no",
+                 side="sell", px=p, shares=round(S4_USD / cost, 2), cost_ps=cost, filled=0.0,
+                 queue=None, vol=None, a_long=cost, phase="live" if live else "pregame")
+        self.orders[oid] = o
+        self.watch.add(market)
+        self.emit("paper_orders", action="place", **{k: o[k] for k in
+                  ("id", "strat", "event", "market", "mtype", "long", "side", "px", "shares", "cost_ps", "a_long", "phase")})
+
     def maker_update(self, oid, o, b):
         p, side = o["px"], o["side"]
         lv = "ask" if side == "sell" else "bid"
@@ -175,7 +267,7 @@ class Paper:
             o["queue"] = sum(b.get(f"{lv}_qty{i}") or 0 for i in range(1, 11)
                              if b.get(f"{lv}_px{i}") is not None and better(b[f"{lv}_px{i}"]))
             o["vol"] = vol
-            self.emit("paper_orders", action="activate", id=oid, strat="S1", market=o["market"],
+            self.emit("paper_orders", action="activate", id=oid, strat=o["strat"], market=o["market"],
                       queue_ahead=o["queue"], shares_traded=vol)
             return
         fill = 0.0
@@ -194,7 +286,7 @@ class Paper:
         if fill > 1e-9:
             o["filled"] += fill
             mid = (b["bid_px1"] + b["ask_px1"]) / 2 if b.get("bid_px1") and b.get("ask_px1") else None
-            self.emit("paper_fills", order=oid, strat="S1", event=o["event"], market=o["market"],
+            self.emit("paper_fills", order=oid, strat=o["strat"], event=o["event"], market=o["market"],
                       side=side, px=p, qty=round(fill, 4), cost_ps=o["cost_ps"], fee=0.0, how=why, mid=mid)
             if o["filled"] >= o["shares"] - 1e-6:
                 self.orders.pop(oid, None)
@@ -204,7 +296,7 @@ class Paper:
         o = self.orders.pop(oid, None)
         if o:
             self.watch.discard(o["market"])
-            self.emit("paper_orders", action="cancel", id=oid, strat="S1", market=o["market"],
+            self.emit("paper_orders", action="cancel", id=oid, strat=o["strat"], market=o["market"],
                       reason=why, filled=o["filled"])
 
     # ---------- taker helpers (S2, S3) ----------

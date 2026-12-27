@@ -113,6 +113,63 @@ def test_moneyline_v2_slug():
     assert len(f) == 1 and f[0]["market"].endswith("-v2") and f[0]["side"] == "sell"
 
 
+def test_l1_ladder_signal():
+    w, p = mk()
+    p.feed("pm_events", [LIVE])
+    b = "astatc-" + EV + "-pts-lamel"
+    T = "basketball_player_points"
+    # coherent ladder: no signal
+    p.feed("pm_quotes", [dict(event=EV, market=b + "-gte15", type=T, bid=0.60, ask=0.62, fee_coef=0.11),
+                         dict(event=EV, market=b + "-gte20", type=T, bid=0.30, ask=0.32, fee_coef=0.11)])
+    assert not w.get("paper_signals")
+    # 20+ bid above 15+ ask by more than fees -> signal, both legs book-polled
+    p.feed("pm_quotes", [dict(event=EV, market=b + "-gte20", type=T, bid=0.70, ask=0.72, fee_coef=0.11)])
+    s = w.get("paper_signals")
+    assert len(s) == 1 and s[0]["market"] == b + "-gte15" and s[0]["edge"] > 0.03
+    assert {b + "-gte15", b + "-gte20"} <= p.watch
+    assert not [o for o in w.get("paper_orders") if o["strat"] not in ("S4",)]  # L1 never trades
+    # a closed rung never signals
+    p.feed("pm_quotes", [dict(event=EV, market=b + "-gte15", type=T, bid=0.60, ask=0.62, fee_coef=0.11, closed=True)])
+    assert len(w.get("paper_signals")) == 1
+
+
+def test_s4_under_pregame_and_cap():
+    from datetime import timedelta
+    w, p = mk()
+    st = (ts() + timedelta(minutes=30)).isoformat()
+    p.feed("pm_events", [dict(event=EV, period="NS", closed=False, start=st)])
+    T = "basketball_player_points"
+    base = "astatc-" + EV + "-pts-p"
+    rows = [dict(event=EV, market=f"{base}{i}-gte20", type=T, bid=0.43, ask=0.45, fee_coef=0.11,
+                 status="MARKET_STATUS_OPEN") for i in range(12)]
+    p.feed("pm_quotes", rows)
+    o = [x for x in w.get("paper_orders") if x["strat"] == "S4"]
+    assert len(o) == 5 and o[0]["side"] == "sell" and abs(o[0]["px"] - 0.45) < 1e-9 and o[0]["phase"] == "pregame"
+    m = o[0]["market"]
+    # pregame "not live" event updates must not cancel S4 orders
+    p.feed("pm_events", [dict(event=EV, period="NS", closed=False, start=st)])
+    assert not [x for x in w.get("paper_orders") if x["action"] == "cancel"]
+    p.feed("pm_book", [book(m, 0.43, 0.45, 500, 0.45, aq=40)])          # activate: 40 ahead
+    p.feed("pm_book", [book(m, 0.43, 0.45, 600, 0.45)])                  # 100 traded at 0.45
+    f = w.get("paper_fills")
+    assert len(f) == 1 and f[0]["strat"] == "S4" and abs(f[0]["qty"] - 60) < 1e-6
+    # wide or out-of-band quotes never place
+    p.feed("pm_quotes", [dict(event=EV, market=base + "x-gte30", type=T, bid=0.05, ask=0.10, fee_coef=0.11)])
+    assert len([x for x in w.get("paper_orders") if x["action"] == "place"]) == 5
+    # game over cancels what is left
+    p.feed("pm_events", [dict(event=EV, period="FT", closed=False, start=st)])
+    assert len([x for x in w.get("paper_orders") if x["action"] == "cancel"]) == 5
+
+
+def test_s4_not_too_early():
+    from datetime import timedelta
+    w, p = mk()
+    p.feed("pm_events", [dict(event=EV, period="NS", closed=False, start=(ts() + timedelta(hours=3)).isoformat())])
+    p.feed("pm_quotes", [dict(event=EV, market="astatc-" + EV + "-pts-q-gte20", type="basketball_player_points",
+                              bid=0.43, ask=0.45, fee_coef=0.11)])
+    assert not w.get("paper_orders")
+
+
 if __name__ == "__main__":
     for k, v in list(globals().items()):
         if k.startswith("test_"):
