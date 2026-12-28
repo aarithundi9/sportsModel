@@ -108,20 +108,21 @@ def start_bucket_sync(every: int = 300):
     prefix = prefix.rstrip("/") + "/" if prefix else ""
     client = storage.Client()
 
+    def fetch(b):
+        dst = LIVE / b.name[len(prefix):]
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dst.with_suffix(dst.suffix + ".part")
+        b.download_to_filename(tmp)
+        tmp.replace(dst)
+
     def once():
-        n = 0
-        for b in client.list_blobs(bucket, prefix=prefix):
-            if b.name.endswith("/"):
-                continue
-            dst = LIVE / b.name[len(prefix):]
-            if dst.exists() and dst.stat().st_size == b.size:
-                continue
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            tmp = dst.with_suffix(dst.suffix + ".part")
-            b.download_to_filename(tmp)
-            tmp.replace(dst)
-            n += 1
-        return n
+        from concurrent.futures import ThreadPoolExecutor
+        todo = [b for b in client.list_blobs(bucket, prefix=prefix) if not b.name.endswith("/")
+                and not ((LIVE / b.name[len(prefix):]).exists()
+                         and (LIVE / b.name[len(prefix):]).stat().st_size == b.size)]
+        with ThreadPoolExecutor(16) as ex:
+            list(ex.map(fetch, todo))
+        return len(todo)
 
     def loop():
         while True:
@@ -132,5 +133,4 @@ def start_bucket_sync(every: int = 300):
             time.sleep(every)
 
     LIVE.mkdir(parents=True, exist_ok=True)
-    once()                      # first copy before serving, so pages are not empty
-    threading.Thread(target=loop, daemon=True).start()
+    threading.Thread(target=loop, daemon=True).start()   # serve at once; data fills in as it arrives
