@@ -78,3 +78,15 @@ overtime, treated as 50/50.
   clip [0.01, 0.99].
 - No bin, window or feature changes after looking at validation. If S0 fails, it is reported
   as a failure, and any new variant needs a new pre-registration.
+
+## Implementation notes (added 2026-12-28, before any validation scoring)
+
+These were added while writing the code, before validation was scored:
+- **Tie rule.** The pregame drift makes the final margin non-integer, so "½ for a tie" is done
+  with the same smoothing N0 uses: P(home wins) = mean over paths of Φ((final margin + drift)/0.5).
+  - With no pregame edge, a regulation tie gives exactly ½.
+  - With an edge, the drift tilts overtime slightly toward the favourite.
+- **Buzzer.** A resampled possession longer than the time left (plus 1 s) scores nothing.
+- **Duration floor.** Every possession uses at least 1 second.
+- **Training-only checks first.** Before scoring validation, the code is checked on training
+  states only: possession counts per bin, and the simulator's calibration on train states.
