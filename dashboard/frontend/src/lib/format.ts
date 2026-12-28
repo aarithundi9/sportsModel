@@ -44,7 +44,7 @@ export const ago = (iso: string | null | undefined) => {
 export const tone = (v: number | null | undefined) =>
   v == null || v === 0 ? 'text-zinc-300' : v > 0 ? 'text-up' : 'text-down'
 
-export const STRAT_COLORS: Record<string, string> = { S1: '#34d399', S2: '#60a5fa', S3: '#f59e0b', S4: '#c084fc', total: '#64748b' }
+export const STRAT_COLORS: Record<string, string> = { S1: '#34d399', S1b: '#14b8a6', S2: '#60a5fa', S3: '#f59e0b', S4: '#c084fc', total: '#64748b' }
 
 /** Polymarket slug -> readable market name, e.g. "asc-nba-tor-orl-2026-12-26-pos-3pt5" -> "Spread +3.5". */
 export function marketName(slug: string, _event?: string) {

@@ -102,3 +102,25 @@ live, from data available at decision time, and logged before the outcome is kno
 
 **Change to S1 cancels (code, no rule change):** orders on a market that closes are cancelled
 with reason `market_closed`. Previously such an order would simply never fill.
+
+## Addition 2026-12-28: S1b, S1 with a cap on correlated orders (written before any S1b data)
+
+**Why:** S1's worst nights came from many orders on one ladder that all lose together. On
+CHA @ MIA (2026-12-27), 8 "over" totals from 234.5 to 250.5 all lost on one 252-point game
+(−$798 of that night's S1 loss). The orders look like separate bets but are one bet on the
+total. This was noticed from S1's live results, so S1b is a new hypothesis, not a fix to S1.
+
+**Rule:** identical to S1 (same markets, trigger, price, size, cancels, one order per market),
+plus:
+- A *ladder* is (game, market type, the side we sell, and for spreads the +/− direction).
+- S1b places at most **2 orders per ladder per game**, the first two that trigger. Later
+  triggers on that ladder are logged as skips with reason `ladder_cap`.
+- S1 keeps running unchanged next to it, so both see the same games. Their P&L overlaps and
+  is not added together when comparing them.
+
+**Evaluation:** as for S1: ROI with game-clustered bootstrap CI, and adverse selection. Fresh
+count from 2026-12-28; decision read after 150 games. The comparison of interest is the
+spread of per-game P&L (SD and worst game) and ROI, S1b vs S1, on the same games.
+
+**Code change shipped with it (no rule change):** when two orders rest on the same market,
+one filling or cancelling no longer stops the book polling the other one needs.

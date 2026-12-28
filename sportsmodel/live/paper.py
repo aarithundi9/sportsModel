@@ -18,6 +18,9 @@ log = logging.getLogger("paper")
 FIX = {"pho": "phx", "uta": "utah", "was": "wsh", "jac": "jax"}
 S1_TYPES = ("moneyline", "full_game_winner", "team_full_game_spread", "team_full_game_total")
 S1_MIN, S1_MAX, S1_CANCEL, S1_USD = 0.02, 0.10, 0.15, 50.0
+# S1b: S1 with a cap on correlated orders: at most S1B_CAP orders per ladder per game, where a
+# ladder is (game, market type, side we are against, +/- spread direction). Added 2026-12-28.
+S1B_CAP = 2
 S2_SECS, S2_LEAD, S2_USD = 180, 10, 100.0
 S3_EDGE, S3_USD, S3_KAL_AGE = 0.02, 50.0, 30.0
 # S4: maker "under" on NBA player points props (sell YES at the best ask), pregame and live
@@ -110,8 +113,9 @@ class Paper:
                 self.over.add(r["event"])
             if not lv:
                 for oid, o in list(self.orders.items()):
-                    if o["event"] == r["event"] and (o["strat"] == "S1" or fin):
-                        self.cancel(oid, "game_not_live" if o["strat"] == "S1" else "game_over")
+                    s1 = o["strat"] in ("S1", "S1b")
+                    if o["event"] == r["event"] and (s1 or fin):
+                        self.cancel(oid, "game_not_live" if s1 else "game_over")
 
     def on_pm_quotes(self, rows):
         for r in rows:
@@ -135,7 +139,7 @@ class Paper:
                     continue
                 if not q["open"]:
                     self.cancel(oid, "market_closed"); continue
-                if o["strat"] == "S1":
+                if o["strat"] in ("S1", "S1b"):
                     a_l = q["ask"] if o["long"] == "yes" else (1 - q["bid"] if q["bid"] is not None else None)
                     if a_l is not None and a_l > S1_CANCEL:
                         self.cancel(oid, "longshot_above_15c")
@@ -151,8 +155,7 @@ class Paper:
         for m, until in list(self.ladder_watch.items()):
             if until < t:
                 self.ladder_watch.pop(m, None)
-                if not any(o["market"] == m for o in self.orders.values()):
-                    self.watch.discard(m)
+                self.unwatch(m)
         bases = {LADDER.match(r["market"]).group(1) for r in rows
                  if "_player_" in (r.get("type") or "") and LADDER.match(r["market"])}
         for base in bases:
@@ -218,11 +221,23 @@ class Paper:
             side, p = "buy", round(q["bid"] - 0.01, 4)   # = sell NO at a_l + 1c
         else:
             return
-        if not self.once(f"S1|{market}"):
-            return
+        if self.once(f"S1|{market}"):
+            self.s1_place("S1", market, q, long, side, p, a_l)
+        fam = "|".join((q["event"], q["type"], long, "pos" if "-pos-" in market else "neg" if "-neg-" in market else ""))
+        if f"S1b|{market}" not in self.done:
+            # a ladder slot is a once-key, so the cap survives restarts
+            slot = next((i for i in range(S1B_CAP) if f"S1bfam|{fam}|{i}" not in self.done), None)
+            if slot is not None:
+                self.once(f"S1bfam|{fam}|{slot}")
+                self.once(f"S1b|{market}")
+                self.s1_place("S1b", market, q, long, side, p, a_l)
+            else:
+                self.skip("S1b", market, "ladder_cap")
+
+    def s1_place(self, strat, market, q, long, side, p, a_l):
         cost = (1 - p) if side == "sell" else p
         oid = uuid.uuid4().hex[:12]
-        o = dict(id=oid, strat="S1", event=q["event"], market=market, mtype=q["type"], long=long,
+        o = dict(id=oid, strat=strat, event=q["event"], market=market, mtype=q["type"], long=long,
                  side=side, px=p, shares=round(S1_USD / cost, 2), cost_ps=cost, filled=0.0,
                  queue=None, vol=None, a_long=a_l)
         self.orders[oid] = o
@@ -290,12 +305,17 @@ class Paper:
                       side=side, px=p, qty=round(fill, 4), cost_ps=o["cost_ps"], fee=0.0, how=why, mid=mid)
             if o["filled"] >= o["shares"] - 1e-6:
                 self.orders.pop(oid, None)
-                self.watch.discard(o["market"])
+                self.unwatch(o["market"])
+
+    def unwatch(self, m):
+        """Stop book-polling m only if no open order or ladder watch still needs it."""
+        if m not in self.ladder_watch and not any(o["market"] == m for o in self.orders.values()):
+            self.watch.discard(m)
 
     def cancel(self, oid, why):
         o = self.orders.pop(oid, None)
         if o:
-            self.watch.discard(o["market"])
+            self.unwatch(o["market"])
             self.emit("paper_orders", action="cancel", id=oid, strat=o["strat"], market=o["market"],
                       reason=why, filled=o["filled"])
 

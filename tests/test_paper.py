@@ -16,6 +16,10 @@ class W:
         return [x for t, x in self.rows if t == s]
 
 
+def s1(rows):
+    return [x for x in rows if x.get("strat") == "S1"]
+
+
 def mk():
     w = W()
     p = Paper(w, set(), Path(tempfile.mkdtemp()) / "st.json")
@@ -39,19 +43,19 @@ def test_s1_fill_after_queue():
     p.feed("pm_events", [LIVE])
     m = "aec-" + EV
     p.feed("pm_quotes", [dict(event=EV, market=m, type="basketball_team_full_game_winner", bid=0.04, ask=0.05, fee_coef=0.11)])
-    o = w.get("paper_orders")[0]
+    o = s1(w.get("paper_orders"))[0]
     assert o["side"] == "sell" and abs(o["px"] - 0.06) < 1e-9 and o["long"] == "yes"
     assert m in p.watch
     # activation: ask levels at <= 0.06 are ahead of us: 0.05 x100 and 0.06 x50
     p.feed("pm_book", [dict(market=m, bid_px1=0.04, bid_qty1=10, ask_px1=0.05, ask_qty1=100, ask_px2=0.06, ask_qty2=50,
                             shares_traded=1000, last_trade_px=0.05)])
-    assert w.get("paper_orders")[1]["queue_ahead"] == 150
+    assert s1(w.get("paper_orders"))[1]["queue_ahead"] == 150
     # 100 traded at 0.05: not at our price -> no fill, queue unchanged
     p.feed("pm_book", [book(m, 0.04, 0.06, 1100, 0.05)])
-    assert not w.get("paper_fills")
+    assert not s1(w.get("paper_fills"))
     # 200 more traded, last at 0.06 -> 150 works off queue, 50 fill us
     p.feed("pm_book", [book(m, 0.05, 0.06, 1300, 0.06)])
-    f = w.get("paper_fills")
+    f = s1(w.get("paper_fills"))
     assert len(f) == 1 and abs(f[0]["qty"] - 50) < 1e-6 and abs(f[0]["cost_ps"] - 0.94) < 1e-9
 
 
@@ -60,13 +64,13 @@ def test_s1_no_side_and_cancel():
     p.feed("pm_events", [LIVE])
     m = "asc-" + EV + "-pos-10pt5"
     p.feed("pm_quotes", [dict(event=EV, market=m, type="basketball_team_full_game_spread", bid=0.93, ask=0.95, fee_coef=0.11)])
-    o = w.get("paper_orders")[0]
+    o = s1(w.get("paper_orders"))[0]
     assert o["long"] == "no" and o["side"] == "buy" and abs(o["px"] - 0.92) < 1e-9
     p.feed("pm_quotes", [dict(event=EV, market=m, type="basketball_team_full_game_spread", bid=0.80, ask=0.82, fee_coef=0.11)])
     assert w.get("paper_orders")[-1]["action"] == "cancel" and m not in p.watch
     # one order per market per game
     p.feed("pm_quotes", [dict(event=EV, market=m, type="basketball_team_full_game_spread", bid=0.93, ask=0.95, fee_coef=0.11)])
-    assert len([o for o in w.get("paper_orders") if o["action"] == "place"]) == 1
+    assert len([o for o in s1(w.get("paper_orders")) if o["action"] == "place"]) == 1
 
 
 def test_s1_ignores_pregame_and_props():
@@ -169,6 +173,43 @@ def test_s4_not_too_early():
                               bid=0.43, ask=0.45, fee_coef=0.11)])
     assert not w.get("paper_orders")
 
+
+
+def test_s1b_ladder_cap():
+    """S1b places at most 2 orders per (game, type, side, direction) ladder; S1 places all."""
+    w, p = mk()
+    p.feed("pm_events", [LIVE])
+    T = "basketball_team_full_game_total"
+    for k, bid in ((2345, 0.04), (2365, 0.03), (2385, 0.02), (2405, 0.02)):
+        p.feed("pm_quotes", [dict(event=EV, market=f"tsc-{EV}-{k}", type=T, bid=bid, ask=bid + 0.01, fee_coef=0.11)])
+    places = [o for o in w.get("paper_orders") if o["action"] == "place"]
+    assert sum(o["strat"] == "S1" for o in places) == 4
+    assert sum(o["strat"] == "S1b" for o in places) == 2
+    assert any(s["reason"] == "ladder_cap" for s in w.get("paper_skips"))
+    # spreads: '+' and '-' directions are separate ladders
+    S = "basketball_team_full_game_spread"
+    for m in (f"asc-{EV}-pos-15pt5", f"asc-{EV}-pos-17pt5", f"asc-{EV}-pos-19pt5", f"asc-{EV}-neg-15pt5"):
+        p.feed("pm_quotes", [dict(event=EV, market=m, type=S, bid=0.03, ask=0.04, fee_coef=0.11)])
+    s1b = [o for o in w.get("paper_orders") if o["action"] == "place" and o["strat"] == "S1b" and o["mtype"] == S]
+    assert len(s1b) == 3
+    # restart with the same state file: the cap still holds
+    p2 = Paper(W(), set(), p.state_file)
+    p2.feed("pm_events", [LIVE])
+    p2.feed("pm_quotes", [dict(event=EV, market=f"tsc-{EV}-2425", type=T, bid=0.02, ask=0.03, fee_coef=0.11)])
+    assert not any(o["strat"] == "S1b" for o in p2.w.get("paper_orders") if o["action"] == "place")
+
+
+def test_watch_kept_while_other_order_open():
+    """S1 and S1b rest on the same market: one filling must not stop book polling for the other."""
+    w, p = mk()
+    p.feed("pm_events", [LIVE])
+    m = "aec-" + EV
+    p.feed("pm_quotes", [dict(event=EV, market=m, type="basketball_team_full_game_winner", bid=0.04, ask=0.05, fee_coef=0.11)])
+    a, b = [oid for oid in p.orders]
+    p.cancel(a, "test")
+    assert m in p.watch
+    p.cancel(b, "test")
+    assert m not in p.watch
 
 if __name__ == "__main__":
     for k, v in list(globals().items()):

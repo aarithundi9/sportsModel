@@ -15,11 +15,13 @@ from .games import game_list
 PM = "https://gateway.polymarket.us/v1"
 STRATS = {
     "S1": dict(name="Maker longshot fade", desc="Rest orders 1¢ behind the best price, selling 2–10¢ longshots on in-game moneylines, spreads and totals."),
+    "S1b": dict(name="Longshot fade, capped", desc="S1 with at most 2 orders per ladder per game (e.g. 2 of the 'over' totals), to limit correlated losses. From 2026-12-28."),
     "S2": dict(name="NBA late leader", desc="Buy the leader's moneyline with ≤3 min left in Q4 and a 10+ point lead."),
     "S3": dict(name="NFL cross-venue", desc="Buy on Polymarket when it is ≥2¢ plus fee below the Kalshi mid, in-game."),
     "S4": dict(name="Player-points under (maker)", desc="Rest orders selling the over on NBA player points props, from 1 h before tip through the game."),
 }
 TARGET_GAMES = 150
+SHADOW = {"S1b"}   # variants that repeat another strategy's trades: left out of totals
 _fetch_lock, _last_fetch = threading.Lock(), {}
 
 
@@ -130,7 +132,7 @@ def summary() -> list[dict]:
                         roi=roi, ci_lo=lo, ci_hi=hi, t=t,
                         open_pnl_fills=int(d.y.isna().sum()) if not d.empty else 0,
                         win_rate=float((settled.pnl > 0).mean()) if len(settled) else None,
-                        adverse=adverse(k) if k in ("S1", "S4") else {}))
+                        adverse=adverse(k) if k in ("S1", "S1b", "S4") else {}))
     return out
 
 
@@ -144,7 +146,7 @@ def equity() -> list[dict]:
     g = g.sort_values(["start", "event"])
     wide = g.pivot_table(index=["start", "event", "matchup"], columns="strat", values="pnl", aggfunc="sum").fillna(0)
     wide = wide.sort_index().cumsum().reset_index()
-    wide["total"] = wide[[c for c in STRATS if c in wide]].sum(1)
+    wide["total"] = wide[[c for c in STRATS if c in wide and c not in SHADOW]].sum(1)
     return S.records(wide)
 
 
@@ -165,8 +167,8 @@ def by_game() -> list[dict]:
     wide["score"] = wide.event.map(meta["score"])
     wide["league"] = wide.event.str[:3]
     wide["settled"] = wide.event.map(g.groupby("event").settled.all())
-    wide["pnl_total"] = wide[[c for c in wide if c.startswith("pnl_")]].sum(1)
-    wide["paid_total"] = wide.event.map(g.groupby("event").paid.sum())
+    wide["pnl_total"] = wide[[c for c in wide if c.startswith("pnl_") and c[4:] not in SHADOW]].sum(1)
+    wide["paid_total"] = wide.event.map(g[~g.strat.isin(SHADOW)].groupby("event").paid.sum())
     return S.records(wide.sort_values("start", ascending=False))
 
 

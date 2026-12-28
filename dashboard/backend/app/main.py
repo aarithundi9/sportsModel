@@ -48,8 +48,8 @@ def overview():
     eq = paper.equity()
     return dict(
         strategies=summ,
-        pnl_total=sum(s["pnl"] for s in summ),
-        paid_total=sum(s["paid"] for s in summ),
+        pnl_total=sum(s["pnl"] for s in summ if s["strat"] not in paper.SHADOW),
+        paid_total=sum(s["paid"] for s in summ if s["strat"] not in paper.SHADOW),
         games_recorded=int(len(g)), games_finished=int(g.finished.sum()) if len(g) else 0,
         live=S.records(g[g.live]) if len(g) else [],
         upcoming=S.records(g[~g.finished & ~g.live].sort_values("start").head(12)) if len(g) else [],
