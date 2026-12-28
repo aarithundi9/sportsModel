@@ -13,3 +13,7 @@ data/box/*
 data/model/*
 !data/model/nba_margin_params.json
 !data/model/nfl_margin_params.json
+reports/*.parquet
+reports/*.csv
+scripts
+tests
