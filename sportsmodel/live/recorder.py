@@ -103,7 +103,11 @@ class Writer:
             d = self.out / stream / f"date={t:%Y-%m-%d}"
             d.mkdir(parents=True, exist_ok=True)
             try:
-                pd.DataFrame(rows).to_parquet(d / f"part-{t:%H%M%S}.parquet", compression="zstd", index=False)
+                # write to a temp name, then rename: a restart mid-write never leaves a cut-off .parquet
+                dst = d / f"part-{t:%H%M%S}.parquet"
+                tmp = dst.with_name(dst.name + ".tmp")
+                pd.DataFrame(rows).to_parquet(tmp, compression="zstd", index=False)
+                tmp.replace(dst)
             except Exception as e:  # never lose the process over one bad batch
                 log.exception("flush %s failed: %s", stream, e)
         if buf:

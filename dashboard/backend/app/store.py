@@ -29,11 +29,37 @@ def con() -> duckdb.DuckDBPyConnection:
     return c
 
 
-def parts(stream: str) -> str | None:
+_bad: dict[str, tuple] = {}     # path -> (size, mtime) of files that failed to read
+_ok: dict[str, tuple] = {}
+
+
+def _readable(f: Path) -> bool:
+    """True if f's parquet footer reads. Results are kept per (size, mtime), so each file is checked once."""
+    st = f.stat()
+    key = (st.st_size, st.st_mtime)
+    if _ok.get(str(f)) == key:
+        return True
+    if _bad.get(str(f)) == key:
+        return False
+    try:
+        import pyarrow.parquet as pq
+        pq.read_metadata(f)
+        _ok[str(f)] = key
+        return True
+    except Exception:
+        _bad[str(f)] = key
+        print("skipping unreadable file:", f, flush=True)
+        return False
+
+
+def parts(stream: str) -> list[str] | None:
+    """The stream's parquet files, leaving out any that are truncated or corrupt
+    (e.g. a file the recorder was writing when its machine restarted)."""
     d = LIVE / stream
-    if not d.exists() or not any(d.glob("*/*.parquet")):
+    if not d.exists():
         return None
-    return str(d / "*" / "*.parquet")
+    fs = [str(f) for f in sorted(d.glob("*/*.parquet")) if _readable(f)]
+    return fs or None
 
 
 def sql(query: str, params: list | None = None) -> pd.DataFrame:
@@ -44,7 +70,8 @@ def stream(name: str, cols: str = "*", where: str = "", params: list | None = No
     p = parts(name)
     if p is None:
         return pd.DataFrame()
-    return sql(f"SELECT {cols} FROM read_parquet('{p}', union_by_name=true) {where}", params)
+    files = "[" + ",".join("'" + f.replace("'", "''") + "'" for f in p) + "]"
+    return sql(f"SELECT {cols} FROM read_parquet({files}, union_by_name=true) {where}", params)
 
 
 def _stamp(paths) -> tuple:

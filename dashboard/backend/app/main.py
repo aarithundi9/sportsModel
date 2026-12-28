@@ -168,8 +168,7 @@ def system():
         if not fs:
             rows.append(dict(stream=s, files=0, bytes=0, rows=0, last=None, days=[]))
             continue
-        p = S.parts(s)
-        st = S.sql(f"SELECT count(*) AS n, max(ts) AS last FROM read_parquet('{p}', union_by_name=true)")
+        st = S.stream(s, "count(*) AS n, max(ts) AS last")
         by_day = {}
         for f in fs:
             day = f.parent.name.split("=")[-1]
