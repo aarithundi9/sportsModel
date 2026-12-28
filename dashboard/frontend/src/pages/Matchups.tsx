@@ -132,7 +132,7 @@ function PlayerResult({ d, statLabel }: { d: PlayerData; statLabel: string }) {
   const chart = useMemo(() => [...d.log].slice(0, 40).reverse().map(g => ({ ...g, v: g[d.stat] as number })), [d])
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
         {d.opp && <div className="ring-1 ring-emerald-500/30 rounded-2xl"><RateStat label={`vs ${d.opp}`} r={d.vs} line={d.line} /></div>}
         <RateStat label="Last 5" r={d.summary.last5} line={d.line} />
         <RateStat label="Last 10" r={d.summary.last10} line={d.line} />
@@ -222,7 +222,7 @@ function TeamView({ league, sp, set }: ViewProps) {
       {a && b && h.isLoading && <Skeleton className="h-96" />}
       {h.data && (h.data.summary.meetings === 0 ? <Empty>No meetings found in the box-score history.</Empty> : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <Stat label="Meetings" value={h.data.summary.meetings} sub={`${a} ${h.data.summary.a_wins}–${h.data.summary.b_wins} ${b}`} />
             <Stat label="Avg total" value={num(h.data.summary.avg_total)} sub={h.data.line != null && h.data.summary.over_rate != null ? <><span className={h.data.summary.over_rate >= 0.5 ? 'text-up' : 'text-down'}>Over {h.data.line} in {h.data.summary.over}/{h.data.summary.meetings}</span></> : 'points per game, both teams'} />
             <Stat label={`Avg score`} value={`${num(h.data.summary.avg_a)} – ${num(h.data.summary.avg_b)}`} sub={`${a} – ${b}`} />

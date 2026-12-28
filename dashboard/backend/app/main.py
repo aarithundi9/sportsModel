@@ -3,10 +3,10 @@
 Run:  uvicorn dashboard.backend.app.main:app --port 8000   (from the repository root)
 """
 from __future__ import annotations
-import json
+import base64, json, os, secrets
 from pathlib import Path
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -14,6 +14,28 @@ from . import store as S, paper, games, matchups
 
 app = FastAPI(title="sportsModel dashboard", docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.add_middleware(GZipMiddleware, minimum_size=2000)
+
+# Optional password (set SM_PASSWORD when the dashboard is reachable from the internet).
+# The browser shows its own sign-in box; any username works, the password must match.
+_PW = os.environ.get("SM_PASSWORD")
+if _PW:
+    @app.middleware("http")
+    async def require_password(request: Request, call_next):
+        h = request.headers.get("authorization", "")
+        ok = False
+        if h.startswith("Basic "):
+            try:
+                ok = secrets.compare_digest(base64.b64decode(h[6:]).decode().split(":", 1)[-1], _PW)
+            except Exception:
+                ok = False
+        if not ok:
+            return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="sportsModel"'})
+        return await call_next(request)
+
+
+@app.on_event("startup")
+def _start_sync():
+    S.start_bucket_sync()
 HERE = Path(__file__).resolve().parent
 STREAMS = ["pm_quotes", "pm_book", "pm_events", "kalshi", "espn", "nba_pbp", "nba_box",
            "paper_orders", "paper_fills", "paper_signals", "paper_skips"]

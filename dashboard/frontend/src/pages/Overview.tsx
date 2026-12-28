@@ -8,7 +8,7 @@ import { EquityChart, Spark, StrategyCard } from '../components/strategy'
 export default function Overview() {
   const { data, error, isLoading } = useApi<O>('overview', { refetch: 60_000 })
   if (error) return <Page title="Overview"><ErrorBox error={error} /></Page>
-  if (isLoading || !data) return <Page title="Overview"><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-28" />)}</div><Skeleton className="h-80" /></Page>
+  if (isLoading || !data) return <Page title="Overview"><div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">{[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-28" />)}</div><Skeleton className="h-80" /></Page>
 
   const roi = data.paid_total ? data.pnl_total / data.paid_total : null
   const recorder = data.system.find(s => s.stream === 'pm_quotes')
@@ -17,7 +17,7 @@ export default function Overview() {
 
   return (
     <Page title="Overview" subtitle="Paper trading, live games and the recorder at a glance.">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/75 backdrop-blur-sm card px-5 pt-4">
           <div className="text-xs font-medium uppercase tracking-wider text-zinc-500">Paper P&L, all strategies</div>
           <div className={`mt-2 text-2xl font-semibold tracking-tight ${tone(data.pnl_total)}`}>{money(data.pnl_total)}</div>

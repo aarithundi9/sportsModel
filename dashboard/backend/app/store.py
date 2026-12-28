@@ -95,3 +95,42 @@ def records(df: pd.DataFrame) -> list[dict]:
             df[c] = df[c].map(lambda x: x.isoformat() if pd.notna(x) else None)
     df = df.astype(object).where(pd.notna(df), None)
     return df.to_dict("records")
+
+
+def start_bucket_sync(every: int = 300):
+    """If SM_GCS_LIVE=gs://bucket/prefix is set (hosted mode), copy new or changed recorder files
+    from the bucket into LIVE now and then every `every` seconds, in a background thread."""
+    src = os.environ.get("SM_GCS_LIVE")
+    if not src:
+        return
+    from google.cloud import storage
+    bucket, _, prefix = src.removeprefix("gs://").partition("/")
+    prefix = prefix.rstrip("/") + "/" if prefix else ""
+    client = storage.Client()
+
+    def once():
+        n = 0
+        for b in client.list_blobs(bucket, prefix=prefix):
+            if b.name.endswith("/"):
+                continue
+            dst = LIVE / b.name[len(prefix):]
+            if dst.exists() and dst.stat().st_size == b.size:
+                continue
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            tmp = dst.with_suffix(dst.suffix + ".part")
+            b.download_to_filename(tmp)
+            tmp.replace(dst)
+            n += 1
+        return n
+
+    def loop():
+        while True:
+            try:
+                print(f"bucket sync: {once()} files updated", flush=True)
+            except Exception as e:  # keep serving even if a sync fails
+                print("bucket sync failed:", e, flush=True)
+            time.sleep(every)
+
+    LIVE.mkdir(parents=True, exist_ok=True)
+    once()                      # first copy before serving, so pages are not empty
+    threading.Thread(target=loop, daemon=True).start()

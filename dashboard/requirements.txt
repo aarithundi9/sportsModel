@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+duckdb
+pandas
+pyarrow
+numpy
+scipy
+requests
+google-cloud-storage

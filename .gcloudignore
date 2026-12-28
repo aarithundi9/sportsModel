@@ -1,0 +1,15 @@
+# What `gcloud builds submit` uploads for the dashboard image (overrides .gitignore).
+.git
+.venv
+**/node_modules
+**/__pycache__
+dashboard/frontend/dist
+data/*
+!data/box
+data/box/*
+!data/box/nba_*.parquet
+!data/box/nfl_*.parquet
+!data/model
+data/model/*
+!data/model/nba_margin_params.json
+!data/model/nfl_margin_params.json

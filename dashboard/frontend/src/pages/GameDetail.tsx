@@ -43,7 +43,7 @@ export default function GameDetail() {
     <Page title={m.matchup}
       subtitle={<span className="flex flex-wrap items-center gap-2"><Badge kind={m.league}>{m.league.toUpperCase()}</Badge>{dateTime(m.start)}{m.score && <> · Final {m.score}</>}</span>}
       actions={<Link to="/games" className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-zinc-200"><ArrowLeft className="h-4 w-4" />All games</Link>}>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Paper P&L" value={money(pnl)} valueClass={tone(pnl)} sub={settled ? 'settled' : 'some fills unsettled'} />
         <Stat label="Fills" value={data.fills.length} sub={byStrat.map(([k, v]) => `${k} ${money(v)}`).join(' · ') || '—'} />
         <Stat label="Orders placed" value={data.orders.filter(o => o.action === 'place').length} sub={`${data.orders.filter(o => o.action === 'cancel').length} cancelled`} />

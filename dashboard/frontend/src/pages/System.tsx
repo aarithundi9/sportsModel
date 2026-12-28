@@ -33,7 +33,7 @@ export default function System() {
 
   return (
     <Page title="System" subtitle={<>Recorder runs on a Google Cloud VM and uploads to a storage bucket; this dashboard reads a local copy at <code className="text-zinc-300">{data.live_dir}</code>.</>}>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Newest data" value={ago(freshest)} sub={dateTime(freshest)} />
         <Stat label="Live recording" value={bytes(total)} sub={`${data.streams.reduce((a, s) => a + s.files, 0).toLocaleString()} parquet files`} />
         <Stat label="Historical trades" value={bytes(data.history_bytes)} sub="Kalshi prints used for backtests" />
