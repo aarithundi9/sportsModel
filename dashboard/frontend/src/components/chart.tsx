@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 
-export const axis = { stroke: '#52525b', fontSize: 11, tickLine: false, axisLine: false } as const
-export const grid = { stroke: '#27272a', strokeDasharray: '3 3', vertical: false } as const
+export const axis = { stroke: '#94a3b8', fontSize: 11, tickLine: false, axisLine: false } as const
+export const grid = { stroke: '#e3e7f0', strokeDasharray: '3 3', vertical: false } as const
 
 export function TooltipBox({ title, rows }: { title?: ReactNode; rows: { label: ReactNode; value: ReactNode; color?: string }[] }) {
   return (
-    <div className="min-w-40 rounded-xl border border-zinc-700/80 bg-zinc-900/95 px-3 py-2 text-xs shadow-xl backdrop-blur">
+    <div className="min-w-40 rounded-xl border border-zinc-700/80 bg-zinc-900/95 card px-3 py-2 text-xs shadow-xl backdrop-blur">
       {title && <div className="mb-1.5 font-medium text-zinc-200">{title}</div>}
       <div className="space-y-1">
         {rows.map((r, i) => (

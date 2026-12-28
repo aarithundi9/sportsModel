@@ -46,7 +46,7 @@ export default function System() {
             <CartesianGrid {...grid} />
             <XAxis dataKey="day" {...axis} />
             <YAxis {...axis} width={44} />
-            <Tooltip cursor={{ fill: '#27272a55' }} content={({ active, payload }) => active && payload?.length ? <TooltipBox title={payload[0].payload.day} rows={[{ label: 'Recorded', value: `${payload[0].payload.mb.toFixed(1)} MB` }]} /> : null} />
+            <Tooltip cursor={{ fill: 'rgba(148,163,184,0.15)' }} content={({ active, payload }) => active && payload?.length ? <TooltipBox title={payload[0].payload.day} rows={[{ label: 'Recorded', value: `${payload[0].payload.mb.toFixed(1)} MB` }]} /> : null} />
             <Bar dataKey="mb" fill="#34d399" radius={[6, 6, 0, 0]} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>

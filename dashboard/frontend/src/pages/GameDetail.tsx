@@ -51,7 +51,7 @@ export default function GameDetail() {
       </div>
 
       <Card title={`Price of ${away} to win`} subtitle={`Polymarket mid vs Kalshi mid vs our fair-value model (score + time + pregame price), 30-second steps. Bars below: ${away} lead (positive) or deficit.`}
-        right={<Legend items={[{ label: 'Polymarket', color: '#60a5fa' }, { label: 'Kalshi', color: '#f59e0b' }, ...(chart.rows.some(r => r.model != null) ? [{ label: 'Model', color: '#e4e4e7', dashed: true }] : []), ...Object.keys(STRAT_COLORS).filter(k => chart.marks.some(x => x.strat === k)).map(k => ({ label: `${k} fill`, color: STRAT_COLORS[k] }))]} />}>
+        right={<Legend items={[{ label: 'Polymarket', color: '#60a5fa' }, { label: 'Kalshi', color: '#f59e0b' }, ...(chart.rows.some(r => r.model != null) ? [{ label: 'Model', color: '#8b5cf6', dashed: true }] : []), ...Object.keys(STRAT_COLORS).filter(k => chart.marks.some(x => x.strat === k)).map(k => ({ label: `${k} fill`, color: STRAT_COLORS[k] }))]} />}>
         {chart.rows.length ? (
           <div>
             <ResponsiveContainer width="100%" height={340}>
@@ -59,17 +59,17 @@ export default function GameDetail() {
                 <CartesianGrid {...grid} />
                 <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} scale="time" tickFormatter={v => time(new Date(v).toISOString())} {...axis} minTickGap={40} />
                 <YAxis domain={[0, 1]} tickFormatter={v => `${Math.round(v * 100)}¢`} {...axis} width={44} />
-                <ReferenceLine y={0.5} stroke="#3f3f46" strokeDasharray="4 4" />
+                <ReferenceLine y={0.5} stroke="#94a3b8" strokeDasharray="4 4" />
                 <Tooltip content={({ active, payload }) => {
                   if (!active || !payload?.length) return null
                   const p = payload[0].payload as Point & { t: number; f?: Fill }
                   if (p.f) return <TooltipBox title={`${p.f.strat} fill · ${time(p.f.ts)}`} rows={[{ label: 'Side', value: p.f.side }, { label: 'Price', value: cents(p.f.px) }, { label: 'P&L', value: money(p.f.pnl, 2) }]} />
                   return <TooltipBox title={`${time(p.ts)}${p.period ? ` · ${p.period}` : ''}`} rows={[
-                    { label: 'Polymarket', value: cents(p.pm), color: '#60a5fa' }, { label: 'Kalshi', value: cents(p.kalshi), color: '#f59e0b' }, ...(p.model != null ? [{ label: 'Model', value: cents(p.model), color: '#e4e4e7' }] : []),
+                    { label: 'Polymarket', value: cents(p.pm), color: '#60a5fa' }, { label: 'Kalshi', value: cents(p.kalshi), color: '#f59e0b' }, ...(p.model != null ? [{ label: 'Model', value: cents(p.model), color: '#8b5cf6' }] : []),
                     ...(p.away_score != null ? [{ label: 'Score', value: `${away} ${p.away_score} – ${p.home_score} ${home}` }] : [])]} />
                 }} />
                 <Line dataKey="pm" stroke="#60a5fa" strokeWidth={1.8} dot={false} isAnimationActive={false} connectNulls />
-                <Line dataKey="model" stroke="#e4e4e7" strokeWidth={1.2} strokeDasharray="4 3" dot={false} isAnimationActive={false} connectNulls />
+                <Line dataKey="model" stroke="#8b5cf6" strokeWidth={1.6} strokeDasharray="4 3" dot={false} isAnimationActive={false} connectNulls />
                 <Line dataKey="kalshi" stroke="#f59e0b" strokeWidth={1.3} dot={false} isAnimationActive={false} strokeOpacity={0.85} connectNulls />
                 {Object.keys(STRAT_COLORS).map(k => {
                   const pts = chart.marks.filter(x => x.strat === k)
@@ -82,9 +82,9 @@ export default function GameDetail() {
                 <ComposedChart data={chart.rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} syncId="g">
                   <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} scale="time" hide />
                   <YAxis domain={[-maxAbs, maxAbs]} {...axis} width={44} tickFormatter={v => (v > 0 ? `+${v}` : `${v}`)} />
-                  <ReferenceLine y={0} stroke="#3f3f46" />
+                  <ReferenceLine y={0} stroke="#94a3b8" />
                   <Tooltip content={({ active, payload }) => active && payload?.length ? <TooltipBox rows={[{ label: `${away} lead`, value: num(payload[0].payload.margin, 0) }]} /> : null} />
-                  <Area dataKey="margin" type="stepAfter" stroke="#a1a1aa" fill="#a1a1aa" fillOpacity={0.15} strokeWidth={1} isAnimationActive={false} connectNulls />
+                  <Area dataKey="margin" type="stepAfter" stroke="#94a3b8" fill="#94a3b8" fillOpacity={0.15} strokeWidth={1} isAnimationActive={false} connectNulls />
                 </ComposedChart>
               </ResponsiveContainer>
             )}

@@ -147,13 +147,13 @@ function PlayerResult({ d, statLabel }: { d: PlayerData; statLabel: string }) {
             <XAxis dataKey="date" tickFormatter={day} {...axis} minTickGap={20} />
             <YAxis {...axis} width={36} />
             {d.line != null && <ReferenceLine y={d.line} stroke="#f59e0b" strokeDasharray="5 4" label={{ value: `${d.line}`, fill: '#f59e0b', fontSize: 11, position: 'right' }} />}
-            <Tooltip cursor={{ fill: '#27272a55' }} content={({ active, payload }) => {
+            <Tooltip cursor={{ fill: 'rgba(148,163,184,0.15)' }} content={({ active, payload }) => {
               if (!active || !payload?.length) return null
               const g = payload[0].payload
               return <TooltipBox title={`${g.home ? 'vs' : '@'} ${g.opp} · ${dayYear(g.date)}`} rows={[{ label: statLabel, value: num(g.v, 0) }, ...(g.min != null && d.stat !== 'min' ? [{ label: 'Minutes', value: num(g.min, 0) }] : [])]} />
             }} />
             <Bar dataKey="v" radius={[4, 4, 0, 0]} isAnimationActive={false}>
-              {chart.map((g, i) => <Cell key={i} fill={d.opp && g.opp === d.opp ? '#34d399' : d.line != null ? (g.v > d.line ? '#3f9f7f' : '#52525b') : '#60a5fa'} />)}
+              {chart.map((g, i) => <Cell key={i} fill={d.opp && g.opp === d.opp ? '#34d399' : d.line != null ? (g.v > d.line ? '#3f9f7f' : '#94a3b8') : '#60a5fa'} />)}
             </Bar>
           </BarChart>
         </ResponsiveContainer>
@@ -236,13 +236,13 @@ function TeamView({ league, sp, set }: ViewProps) {
                 <XAxis dataKey="date" tickFormatter={dayYear} {...axis} minTickGap={30} />
                 <YAxis {...axis} width={40} domain={['dataMin - 10', 'dataMax + 5']} />
                 {h.data.line != null && <ReferenceLine y={h.data.line} stroke="#f59e0b" strokeDasharray="5 4" />}
-                <Tooltip cursor={{ fill: '#27272a55' }} content={({ active, payload }) => {
+                <Tooltip cursor={{ fill: 'rgba(148,163,184,0.15)' }} content={({ active, payload }) => {
                   if (!active || !payload?.length) return null
                   const g = payload[0].payload
                   return <TooltipBox title={`${g.away} @ ${g.home} · ${dayYear(g.date)}`} rows={[{ label: 'Final', value: `${g.away_score}–${g.home_score}` }, { label: 'Total', value: g.total }]} />
                 }} />
                 <Bar dataKey="total" radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                  {chart.map((g, i) => <Cell key={i} fill={h.data!.line != null ? (g.total > h.data!.line ? '#34d399' : '#52525b') : '#60a5fa'} />)}
+                  {chart.map((g, i) => <Cell key={i} fill={h.data!.line != null ? (g.total > h.data!.line ? '#34d399' : '#94a3b8') : '#60a5fa'} />)}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>

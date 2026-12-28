@@ -7,7 +7,7 @@ export function Page({ title, subtitle, actions, children }: { title: string; su
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">{title}</h1>
+          <h1 className="bg-gradient-to-r from-zinc-50 via-zinc-200 to-zinc-400 bg-clip-text text-3xl font-semibold tracking-tight text-transparent">{title}</h1>
           {subtitle && <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>}
         </div>
         {actions}
@@ -21,7 +21,7 @@ export function Card({ title, subtitle, right, className, children, pad = true, 
   title?: ReactNode; subtitle?: ReactNode; right?: ReactNode; className?: string; children: ReactNode; pad?: boolean; id?: string
 }) {
   return (
-    <section id={id} className={clsx('rounded-2xl border border-zinc-800/80 bg-zinc-900/50 shadow-sm shadow-black/20', className)}>
+    <section id={id} className={clsx('rounded-2xl border border-zinc-800/80 bg-zinc-900/75 backdrop-blur-sm card', className)}>
       {(title || right) && (
         <header className="flex items-start justify-between gap-3 border-b border-zinc-800/80 px-5 py-3.5">
           <div>
@@ -38,7 +38,7 @@ export function Card({ title, subtitle, right, className, children, pad = true, 
 
 export function Stat({ label, value, sub, valueClass, hint }: { label: string; value: ReactNode; sub?: ReactNode; valueClass?: string; hint?: string }) {
   return (
-    <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 px-5 py-4">
+    <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/75 backdrop-blur-sm card px-5 py-4">
       <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-zinc-500">
         {label}
         {hint && <span title={hint}><Info className="h-3.5 w-3.5 text-zinc-600" /></span>}

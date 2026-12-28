@@ -18,7 +18,7 @@ export default function Overview() {
   return (
     <Page title="Overview" subtitle="Paper trading, live games and the recorder at a glance.">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 px-5 pt-4">
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/75 backdrop-blur-sm card px-5 pt-4">
           <div className="text-xs font-medium uppercase tracking-wider text-zinc-500">Paper P&L, all strategies</div>
           <div className={`mt-2 text-2xl font-semibold tracking-tight ${tone(data.pnl_total)}`}>{money(data.pnl_total)}</div>
           <div className="text-xs text-zinc-400">{pct(roi)} on {money(data.paid_total).replace('+', '')} staked</div>

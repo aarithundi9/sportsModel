@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import clsx from 'clsx'
-import { Activity, BookOpenCheck, LayoutDashboard, Menu, Radio, Swords, TrendingUp, X } from 'lucide-react'
+import { Activity, BookOpenCheck, LayoutDashboard, Menu, Moon, Radio, Sun, Swords, TrendingUp, X } from 'lucide-react'
 import { useApi, type Game } from './lib/api'
 import { LiveDot } from './components/ui'
 
@@ -29,7 +29,7 @@ function Nav({ onPick }: { onPick?: () => void }) {
       {NAV.map(({ to, label, icon: Icon, end }) => (
         <NavLink key={to} to={to} end={end} onClick={onPick}
           className={({ isActive }) => clsx('flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition',
-            isActive ? 'bg-zinc-800/80 text-zinc-50' : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200')}>
+            isActive ? 'bg-gradient-to-r from-emerald-500/15 to-sky-500/10 text-zinc-50 ring-1 ring-inset ring-emerald-500/25 font-medium' : 'text-zinc-400 hover:bg-zinc-900/70 hover:text-zinc-200')}>
           <Icon className="h-4 w-4" />
           {label}
           {to === '/games' && live.length > 0 && (
@@ -48,8 +48,29 @@ function Nav({ onPick }: { onPick?: () => void }) {
           ))}
         </div>
       )}
-      <div className="mt-auto px-3 pb-1 text-[11px] text-zinc-600">Paper trading only · no real orders</div>
+      <div className="mt-auto space-y-3 px-1 pb-1">
+        <ThemeToggle />
+        <div className="px-2 text-[11px] text-zinc-500">Paper trading only · no real orders</div>
+      </div>
     </nav>
+  )
+}
+
+function ThemeToggle() {
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme ?? 'daylight')
+  const pick = (t: string) => { document.documentElement.dataset.theme = t; localStorage.setItem('sm-theme', t); setTheme(t) }
+  return (
+    <div className="grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 bg-zinc-900/60 p-1 text-xs">
+      {[['daylight', 'Daylight', Sun], ['midnight', 'Midnight', Moon]].map(([k, label, Icon]) => {
+        const I = Icon as typeof Sun
+        return (
+          <button key={k as string} onClick={() => pick(k as string)}
+            className={clsx('flex items-center justify-center gap-1.5 rounded-lg py-1.5 transition', theme === k ? 'bg-zinc-950 text-zinc-100 shadow-sm ring-1 ring-zinc-800' : 'text-zinc-500 hover:text-zinc-300')}>
+            <I className="h-3.5 w-3.5" />{label as string}
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
@@ -58,13 +79,13 @@ export default function App() {
   const loc = useLocation()
   return (
     <div className="flex h-full">
-      <aside className="hidden w-60 shrink-0 border-r border-zinc-800/80 bg-zinc-950 lg:block">
+      <aside className="hidden w-60 shrink-0 border-r border-zinc-800/80 sidebar backdrop-blur-xl lg:block">
         <div className="sticky top-0 h-screen"><Nav /></div>
       </aside>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-64 border-r border-zinc-800 bg-zinc-950"><Nav onPick={() => setOpen(false)} /></aside>
+          <aside className="absolute inset-y-0 left-0 w-64 border-r border-zinc-800 bg-zinc-900"><Nav onPick={() => setOpen(false)} /></aside>
         </div>
       )}
       <main className="min-w-0 flex-1">

@@ -47,7 +47,7 @@ function GameTile({ g }: { g: Game }) {
   const aw = g.finished && g.away_score != null && g.home_score != null && g.away_score > g.home_score
   const hw = g.finished && g.away_score != null && g.home_score != null && g.home_score > g.away_score
   return (
-    <Link to={`/games/${g.event}`} className="group rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-4 transition hover:border-zinc-700 hover:bg-zinc-900">
+    <Link to={`/games/${g.event}`} className="group rounded-2xl border border-zinc-800/80 bg-zinc-900/75 backdrop-blur-sm card p-4 transition hover:border-zinc-700 hover:bg-zinc-900">
       <div className="flex items-center justify-between text-xs">
         <Badge kind={g.league}>{g.league.toUpperCase()}</Badge>
         {g.live ? <span className="flex items-center gap-1.5 text-rose-300"><LiveDot />{g.period}</span>

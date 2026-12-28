@@ -30,7 +30,7 @@ function Registry() {
       {isLoading && <Skeleton className="h-96" />}
       <div className="grid gap-4 md:grid-cols-2">
         {items.map(r => (
-          <Link key={r.id} to={`/research/${r.report}`} className="group flex flex-col rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5 transition hover:border-zinc-700 hover:bg-zinc-900">
+          <Link key={r.id} to={`/research/${r.report}`} className="group flex flex-col rounded-2xl border border-zinc-800/80 bg-zinc-900/75 backdrop-blur-sm card p-5 transition hover:border-zinc-700 hover:bg-zinc-900">
             <div className="flex items-start justify-between gap-3">
               <div className="text-xs text-zinc-500">{r.area} · {r.venue}</div>
               <Badge kind={r.status}>{LABEL[r.status]}</Badge>

@@ -1,18 +1,74 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
+@custom-variant dark (&:where([data-theme="midnight"], [data-theme="midnight"] *));
 
+/* The UI is written against Tailwind's zinc scale (950 = page, 900 = cards, 100 = headings).
+   Each theme below re-points that scale, so one set of classes renders both themes. */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --color-up: #34d399;
-  --color-down: #fb7185;
-  --color-pm: #60a5fa;
-  --color-kalshi: #f59e0b;
+  --color-zinc-50: var(--z-50);
+  --color-zinc-100: var(--z-100);
+  --color-zinc-200: var(--z-200);
+  --color-zinc-300: var(--z-300);
+  --color-zinc-400: var(--z-400);
+  --color-zinc-500: var(--z-500);
+  --color-zinc-600: var(--z-600);
+  --color-zinc-700: var(--z-700);
+  --color-zinc-800: var(--z-800);
+  --color-zinc-900: var(--z-900);
+  --color-zinc-950: var(--z-950);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-emerald-300: var(--a-emerald);
+  --color-emerald-400: var(--a-emerald);
+  --color-rose-200: var(--a-rose);
+  --color-rose-300: var(--a-rose);
+  --color-sky-300: var(--a-sky);
+  --color-amber-300: var(--a-amber);
+  --color-orange-300: var(--a-orange);
+  --color-indigo-300: var(--a-indigo);
+}
+
+/* Daylight: soft paper background with colour washes, white cards */
+:root, [data-theme="daylight"] {
+  color-scheme: light;
+  --z-50: #0d1222; --z-100: #151b2e; --z-200: #262d42; --z-300: #39415a; --z-400: #525b75;
+  --z-500: #6c7590; --z-600: #98a1b8; --z-700: #cfd5e3; --z-800: #e3e7f0; --z-900: #ffffff; --z-950: #f4f6fb;
+  --up: #059669; --down: #e11d48;
+  --a-emerald: #047857; --a-rose: #be123c; --a-sky: #0369a1; --a-amber: #b45309; --a-orange: #c2410c; --a-indigo: #4338ca;
+  --card-shadow: 0 1px 2px rgb(15 23 42 / .04), 0 8px 24px -12px rgb(15 23 42 / .12);
+  --bg:
+    radial-gradient(900px 500px at 0% -10%, rgb(16 185 129 / .13), transparent 60%),
+    radial-gradient(800px 500px at 100% 0%, rgb(99 102 241 / .12), transparent 60%),
+    radial-gradient(900px 600px at 60% 110%, rgb(56 189 248 / .10), transparent 60%),
+    #f4f6fb;
+  --side: linear-gradient(180deg, rgb(255 255 255 / .85), rgb(255 255 255 / .6));
+}
+
+/* Midnight: deep navy with blue/violet glow */
+[data-theme="midnight"] {
+  color-scheme: dark;
+  --z-50: #f6f8ff; --z-100: #eaeefb; --z-200: #d6dcf0; --z-300: #bcc5e2; --z-400: #9aa6cb;
+  --z-500: #7a87b0; --z-600: #55628c; --z-700: #34416a; --z-800: #243056; --z-900: #141d3c; --z-950: #0b1229;
+  --up: #34d399; --down: #fb7185;
+  --a-emerald: #6ee7b7; --a-rose: #fda4af; --a-sky: #7dd3fc; --a-amber: #fcd34d; --a-orange: #fdba74; --a-indigo: #a5b4fc;
+  --card-shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 12px 32px -16px rgb(0 0 0 / .6);
+  --bg:
+    radial-gradient(900px 600px at 0% -10%, rgb(16 185 129 / .16), transparent 60%),
+    radial-gradient(900px 600px at 100% 0%, rgb(139 92 246 / .20), transparent 60%),
+    radial-gradient(1000px 700px at 50% 120%, rgb(59 130 246 / .18), transparent 60%),
+    #0b1229;
+  --side: linear-gradient(180deg, rgb(20 29 60 / .85), rgb(11 18 41 / .7));
 }
 
 html, body, #root { height: 100%; }
-body { @apply bg-zinc-950 text-zinc-200 antialiased; font-feature-settings: "tnum" 1, "cv11" 1; }
+body { background: var(--bg); background-attachment: fixed; @apply text-zinc-200 antialiased; font-feature-settings: "tnum" 1, "cv11" 1; }
 ::selection { @apply bg-emerald-500/30; }
+.card { box-shadow: var(--card-shadow); }
+.sidebar { background: var(--side); }
 .scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
-.scroll-thin::-webkit-scrollbar-thumb { @apply bg-zinc-800 rounded-full; }
+.scroll-thin::-webkit-scrollbar-thumb { @apply bg-zinc-700 rounded-full; }
 .recharts-tooltip-wrapper { outline: none; }
+.recharts-cartesian-grid line { stroke: var(--z-800); }
+.recharts-cartesian-axis-tick-value { fill: var(--z-500); }
 @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

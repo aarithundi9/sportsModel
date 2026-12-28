@@ -14,7 +14,7 @@ export function verdict(s: Strategy): { kind: string; text: string } {
 export function StrategyCard({ s }: { s: Strategy }) {
   const v = verdict(s)
   return (
-    <div className="flex flex-col rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5">
+    <div className="flex flex-col rounded-2xl border border-zinc-800/80 bg-zinc-900/75 backdrop-blur-sm card p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
@@ -69,7 +69,7 @@ export function EquityChart({ data, strategies, height = 280 }: { data: EquityPo
           <CartesianGrid {...grid} />
           <XAxis dataKey="start" tickFormatter={day} {...axis} minTickGap={30} />
           <YAxis tickFormatter={v => money(v)} {...axis} width={64} />
-          <ReferenceLine y={0} stroke="#3f3f46" />
+          <ReferenceLine y={0} stroke="#94a3b8" />
           <Tooltip content={({ active, payload }) => {
             if (!active || !payload?.length) return null
             const p = payload[0].payload as EquityPoint
