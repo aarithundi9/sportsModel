@@ -72,3 +72,6 @@ body { background: var(--bg); background-attachment: fixed; @apply text-zinc-200
 .recharts-cartesian-grid line { stroke: var(--z-800); }
 .recharts-cartesian-axis-tick-value { fill: var(--z-500); }
 @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* home-screen app: keep content clear of the iPhone home bar */
+body { padding-bottom: env(safe-area-inset-bottom); }

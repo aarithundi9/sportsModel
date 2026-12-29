@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 export async function getJSON<T>(path: string): Promise<T> {
   const r = await fetch(`/api/${path}`)
+  if (r.status === 401) { window.location.href = "/login"; throw new Error("signed out") }
   if (!r.ok) throw new Error(`${r.status} ${await r.text()}`)
   const ct = r.headers.get('content-type') ?? ''
   return (ct.includes('json') ? r.json() : r.text()) as Promise<T>

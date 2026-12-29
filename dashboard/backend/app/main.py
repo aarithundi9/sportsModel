@@ -3,12 +3,14 @@
 Run:  uvicorn dashboard.backend.app.main:app --port 8000   (from the repository root)
 """
 from __future__ import annotations
-import base64, json, os, secrets
+import asyncio, base64, hashlib, hmac, json, mimetypes, os, secrets
+mimetypes.add_type("application/manifest+json", ".webmanifest")
+from urllib.parse import parse_qs
 from pathlib import Path
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from . import store as S, paper, games, matchups
 
@@ -16,21 +18,68 @@ app = FastAPI(title="sportsModel dashboard", docs_url="/api/docs", openapi_url="
 app.add_middleware(GZipMiddleware, minimum_size=2000)
 
 # Optional password (set SM_PASSWORD when the dashboard is reachable from the internet).
-# The browser shows its own sign-in box; any username works, the password must match.
+# A small sign-in page sets a cookie that lasts a year, so a home-screen web app stays signed in.
+# HTTP Basic (any username, this password) still works for scripts.
 _PW = os.environ.get("SM_PASSWORD")
+_COOKIE = "sm_auth"
+_OPEN = ("/login", "/manifest.webmanifest", "/favicon.svg", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png")
+
+
+def _token() -> str:
+    return hmac.new(_PW.encode(), b"sportsModel-dashboard", hashlib.sha256).hexdigest()
+
+
+LOGIN_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="sportsModel"><meta name="theme-color" content="#f4f6fb">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>sportsModel · sign in</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:-apple-system,Inter,system-ui,sans-serif;
+background:radial-gradient(circle at 20% 10%,#d1fae5,transparent 40%),radial-gradient(circle at 90% 20%,#e0e7ff,transparent 40%),#f4f6fb;color:#0f172a}
+form{background:#fff;padding:28px;border-radius:20px;box-shadow:0 10px 30px rgba(15,23,42,.08);width:min(320px,86vw)}
+h1{margin:0 0 4px;font-size:22px}p{margin:0 0 18px;color:#64748b;font-size:14px}
+input{width:100%;box-sizing:border-box;padding:12px 14px;font-size:16px;border:1px solid #cbd5e1;border-radius:12px;margin-bottom:12px}
+button{width:100%;padding:12px;font-size:16px;font-weight:600;color:#fff;background:#10b981;border:0;border-radius:12px}
+.err{color:#e11d48;font-size:14px;margin:0 0 12px}
+</style></head><body><form method="post" action="/login">
+<h1>sportsModel</h1><p>Enter the dashboard password.</p>ERR
+<input type="password" name="password" autocomplete="current-password" autofocus required>
+<button type="submit">Sign in</button></form></body></html>"""
+
 if _PW:
     @app.middleware("http")
     async def require_password(request: Request, call_next):
+        path = request.url.path
+        if path in _OPEN:
+            return await call_next(request)
+        ok = secrets.compare_digest(request.cookies.get(_COOKIE, ""), _token())
         h = request.headers.get("authorization", "")
-        ok = False
-        if h.startswith("Basic "):
+        if not ok and h.startswith("Basic "):
             try:
                 ok = secrets.compare_digest(base64.b64decode(h[6:]).decode().split(":", 1)[-1], _PW)
             except Exception:
                 ok = False
-        if not ok:
-            return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="sportsModel"'})
-        return await call_next(request)
+        if ok:
+            return await call_next(request)
+        if path.startswith("/api/"):
+            return Response(status_code=401)
+        return RedirectResponse("/login", status_code=303)
+
+    @app.get("/login", include_in_schema=False)
+    def login_page():
+        return HTMLResponse(LOGIN_HTML.replace("ERR", ""))
+
+    @app.post("/login", include_in_schema=False)
+    async def login(request: Request):
+        form = parse_qs((await request.body()).decode())
+        if not secrets.compare_digest(form.get("password", [""])[0], _PW):
+            await asyncio.sleep(1)  # slow down guessing
+            return HTMLResponse(LOGIN_HTML.replace("ERR", '<p class="err">Wrong password.</p>'), status_code=401)
+        r = RedirectResponse("/", status_code=303)
+        r.set_cookie(_COOKIE, _token(), max_age=365 * 86400, httponly=True, secure=True, samesite="lax")
+        return r
 
 
 @app.on_event("startup")
