@@ -41,5 +41,8 @@ EOF
 printf '.git\n' > "$OUT"/.gcloudignore
 
 (cd "$OUT" && gcloud --project "$PROJECT" app deploy app.yaml --quiet)
+# remove versions that no longer serve traffic (each one is a full copy of the app)
+OLD=$(gcloud --project "$PROJECT" app versions list --filter="traffic_split=0" --format="value(id)")
+[ -n "$OLD" ] && gcloud --project "$PROJECT" app versions delete $OLD --quiet || true
 rm -rf "$OUT"
 echo "Deployed: https://$PROJECT.ue.r.appspot.com"
