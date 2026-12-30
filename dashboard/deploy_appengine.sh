@@ -34,6 +34,8 @@ env_variables:
   SM_ROOT: "."
   SM_LIVE: "/tmp/live"
   SM_GCS_LIVE: "$BUCKET_LIVE"
+  SM_DUCKDB_THREADS: "2"
+  SM_DUCKDB_MEMORY: "400MB"
   SM_PASSWORD: "$SM_PASSWORD"
 EOF
 printf '.git\n' > "$OUT"/.gcloudignore

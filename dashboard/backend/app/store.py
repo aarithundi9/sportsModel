@@ -26,6 +26,11 @@ def con() -> duckdb.DuckDBPyConnection:
     if c is None:
         c = _local.con = duckdb.connect()
         c.execute("SET TimeZone='UTC'")
+        # DuckDB sizes itself from the host machine; a small hosted instance has far less
+        if os.environ.get("SM_DUCKDB_THREADS"):
+            c.execute(f"SET threads={int(os.environ['SM_DUCKDB_THREADS'])}")
+        if os.environ.get("SM_DUCKDB_MEMORY"):
+            c.execute(f"SET memory_limit='{os.environ['SM_DUCKDB_MEMORY']}'")
     return c
 
 
@@ -147,7 +152,7 @@ def compact_day(files: list[Path], out: Path) -> None:
     good = [str(f) for f in files if _readable(f)]
     lst = "[" + ",".join("'" + f.replace("'", "''") + "'" for f in good) + "]"
     tmp = out.with_suffix(".tmp")
-    duckdb.connect().execute(f"COPY (SELECT * FROM read_parquet({lst}, union_by_name=true)) "
+    con().execute(f"COPY (SELECT * FROM read_parquet({lst}, union_by_name=true)) "
                              f"TO '{tmp}' (FORMAT parquet, COMPRESSION zstd)")
     tmp.replace(out)
 
@@ -277,4 +282,6 @@ def start_bucket_sync(every: int = 300):
             time.sleep(every)
 
     LIVE.mkdir(parents=True, exist_ok=True)
+    print("cpus:", os.cpu_count(), "duckdb threads:", con().execute("SELECT current_setting('threads')").fetchone()[0],
+          "memory:", con().execute("SELECT current_setting('memory_limit')").fetchone()[0], flush=True)
     threading.Thread(target=loop, daemon=True).start()
