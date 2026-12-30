@@ -68,3 +68,36 @@ trades in both groups, the two ROIs stay paired.
 
 **Not tested here, on purpose:** filter thresholds other than the ones above, combinations
 of filters, and team-by-team splits. Any of those would be a new pre-registration.
+
+## Study 5: S2 (NBA late leader) checked against seasons before Kalshi
+
+Written 2026-12-30, while the data was still downloading and before any of it was read.
+
+**Question:** S2 buys the leader at about 98.2¢ (the average Kalshi B1 entry price, ≤3 min
+left, lead ≥10). Does the leader really win more often than that? Kalshi history has only
+1 loss in 233 discovery games, so its own estimate of the win rate is very loose. Ten
+earlier seasons give an independent estimate that shares no games with any Kalshi sample.
+
+**Data:** ESPN NBA play-by-play for the 2014–15 to 2023–24 seasons (regular season and
+playoffs), from `scripts/collect_espn_history.py`. These games all come before the Kalshi
+data, which starts in April 2025.
+
+**State (same trigger as S2):** the first play in the 4th quarter with 180 seconds or less
+left on the clock where one team leads by 10 or more. At most one state per game.
+- Games with a missing or broken score sequence are dropped. The count is reported.
+- **Outcome:** did the leader win the game (overtime included)?
+
+**Primary test:** W = leader win rate, with a 95% CI (one state per game, so games are
+independent). The break-even for S2 is the average Kalshi entry price plus taker fee:
+0.9818 + 0.07·0.9818·0.0182 ≈ 0.9831.
+- **Independent support:** the CI lower bound of W is above 0.9831.
+- **Against S2:** W is below 0.9831. Then S2's Kalshi result is luck, or Kalshi prices in
+  something these seasons don't have.
+
+**Secondary (exploratory, used to set up a later paper variant only):** a logistic model
+of a blown lead, P(blow) = logistic(a + b·lead + c·seconds left), fitted on these seasons.
+- It is used to price each Kalshi B1 entry (lag 15, T 180, D 10) in the *discovery*
+  sample, and to report how much of the price gap the model explains.
+- It is not used to choose or change anything in the running S2.
+- Possession is left out on purpose: the ESPN feed does not give it directly, and
+  inferring it would add many choices.
