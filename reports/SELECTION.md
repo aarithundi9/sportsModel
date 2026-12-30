@@ -66,7 +66,7 @@ Spreads are positive in all four league-season cells; moneylines are not.
 - **Why it can't be claimed from history:** it was not a pre-registered filter, and both
   samples have already been seen.
 - **How to test it:** it becomes a hypothesis for the live paper test, which has not looked
-  at it (see "S1s" in `PREREG_SELECTION.md`).
+  at it (see "S1s" in `PREREG_PAPER.md`).
 
 ## Studies 2–4: S2, S3, S4 (not run, too little data to test filters)
 
