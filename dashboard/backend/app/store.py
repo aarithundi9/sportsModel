@@ -130,7 +130,8 @@ READY = threading.Event()   # set once the first sync has finished (or when ther
 # Finished days are merged into one file per stream and day, kept in the bucket under COMPACT,
 # so a fresh server downloads a few dozen files instead of thousands of small recorder parts.
 COMPACT = "live_compact/"
-QUIET_HOURS = 3             # a past day is merged once no new part has arrived for it in this long
+QUIET_HOURS = 3             # a past day is merged into one file once no new part has arrived for it in this long
+QUIET_MIN = 20              # meanwhile each hour is merged once it ended, and went quiet, this many minutes ago
 
 
 def _day_key(name: str) -> tuple[str, str] | None:
@@ -174,58 +175,89 @@ def start_bucket_sync(every: int = 300):
         b.download_to_filename(tmp)
         tmp.replace(dst)
 
+    def merge(files: list[Path], out: Path, name: str, n: int) -> bool:
+        try:
+            compact_day(files, out)
+            ob = bkt.blob(f"{COMPACT}{name}")
+            ob.metadata = {"n": str(n)}
+            ob.upload_from_filename(out)
+            for f in files:
+                if f != out:
+                    f.unlink(missing_ok=True)
+            return True
+        except Exception as e:
+            out.unlink(missing_ok=True)
+            print("merge failed:", name, e, flush=True)
+            return False
+
     def once():
         from concurrent.futures import ThreadPoolExecutor
-        raw: dict[tuple, list] = {}
+        raw: dict[tuple, list] = {}     # (stream, day) -> raw part blobs
         other = []
         for b in client.list_blobs(bucket, prefix=prefix):
             if b.name.endswith("/"):
                 continue
-            rel = b.name[len(prefix):]
-            k = _day_key(rel)
+            k = _day_key(b.name[len(prefix):])
             (raw.setdefault(k, []) if k else other).append(b)
-        merged = {}   # (stream, day) -> blob, only when it covers every raw part of that day
-        for b in client.list_blobs(bucket, prefix=COMPACT):
-            k = _day_key(b.name[len(COMPACT):])
-            if k and k in raw and str(len(raw[k])) == (b.metadata or {}).get("n"):
-                merged[k] = b
+        hour = lambda b: b.name.rsplit("/", 1)[1][5:7]          # part-HHMMSS.parquet -> HH
+        comp = {b.name[len(COMPACT):]: b for b in client.list_blobs(bucket, prefix=COMPACT)}
+
+        def valid(name: str, n: int):   # a merged file is used only if it covers every raw part
+            c = comp.get(name)
+            return c if c is not None and (c.metadata or {}).get("n") == str(n) else None
+
         jobs = [(b, LIVE / b.name[len(prefix):]) for b in other]
+        plan = {}       # (stream, day) -> ("day", blob) or ("hours", {hour: blob or None})
         for k, blobs in raw.items():
-            d = LIVE / k[0] / k[1]
-            if k in merged:
-                jobs.append((merged[k], d / "all.parquet"))
+            d, base = LIVE / k[0] / k[1], f"{k[0]}/{k[1]}/"
+            c = valid(base + "all.parquet", len(blobs))
+            if c is not None:
+                plan[k] = ("day", c)
+                want = {d / "all.parquet"}
+                jobs.append((c, d / "all.parquet"))
             else:
-                (d / "all.parquet").unlink(missing_ok=True)   # an older merge, now missing new parts
-                jobs += [(b, LIVE / b.name[len(prefix):]) for b in blobs]
+                byh: dict[str, list] = {}
+                for x in blobs:
+                    byh.setdefault(hour(x), []).append(x)
+                hours, want = {}, set()
+                for h, xs in byh.items():
+                    c = valid(f"{base}h{h}.parquet", len(xs))
+                    hours[h] = (c, xs)
+                    if c is not None:
+                        want.add(d / f"h{h}.parquet")
+                        jobs.append((c, d / f"h{h}.parquet"))
+                    else:
+                        for x in xs:
+                            want.add(LIVE / x.name[len(prefix):])
+                            jobs.append((x, LIVE / x.name[len(prefix):]))
+                plan[k] = ("hours", hours)
+            if d.exists():      # anything else here is an older merge or a part now merged
+                for f in d.glob("*.parquet"):
+                    if f not in want:
+                        f.unlink()
         with ThreadPoolExecutor(32) as ex:
             list(ex.map(lambda j: get(*j), jobs))
-        # a merged day: drop its raw parts here so nothing is counted twice
-        for k in merged:
-            for f in (LIVE / k[0] / k[1]).glob("*.parquet"):
-                if f.name != "all.parquet":
-                    f.unlink()
-        # merge finished days that are not merged yet, and upload them for the next server
+
+        # merge what has gone quiet, and upload it for the next server
         now = datetime.now(timezone.utc)
         today = now.strftime("date=%Y-%m-%d")
         n_new = 0
-        for k, blobs in raw.items():
-            if k in merged or k[1] >= today or max(b.updated for b in blobs) > now - timedelta(hours=QUIET_HOURS):
+        for k, (kind, info) in plan.items():
+            if kind == "day":
                 continue
-            d = LIVE / k[0] / k[1]
-            files = sorted(f for f in d.glob("*.parquet") if f.name != "all.parquet")
-            if len(files) != len(blobs):
+            d, base, blobs = LIVE / k[0] / k[1], f"{k[0]}/{k[1]}/", raw[k]
+            last = max(x.updated for x in blobs)
+            if k[1] < today and last < now - timedelta(hours=QUIET_HOURS):
+                files = sorted(d.glob("*.parquet"))
+                n_new += merge(files, d / "all.parquet", base + "all.parquet", len(blobs))
                 continue
-            try:
-                compact_day(files, d / "all.parquet")
-                ob = bkt.blob(f"{COMPACT}{k[0]}/{k[1]}/all.parquet")
-                ob.metadata = {"n": str(len(blobs))}
-                ob.upload_from_filename(d / "all.parquet")
-                for f in files:
-                    f.unlink()
-                n_new += 1
-            except Exception as e:
-                (d / "all.parquet").unlink(missing_ok=True)
-                print("merge failed:", k, e, flush=True)
+            for h, (c, xs) in info.items():
+                ended = datetime.strptime(f"{k[1][5:]} {h}", "%Y-%m-%d %H").replace(tzinfo=timezone.utc) + timedelta(hours=1)
+                if c is None and now - ended > timedelta(minutes=QUIET_MIN) \
+                        and max(x.updated for x in xs) < now - timedelta(minutes=QUIET_MIN):
+                    files = [LIVE / x.name[len(prefix):] for x in xs]
+                    if all(f.exists() for f in files):
+                        n_new += merge(files, d / f"h{h}.parquet", f"{base}h{h}.parquet", len(xs))
         return len(jobs), n_new
 
     def loop():
@@ -233,7 +265,7 @@ def start_bucket_sync(every: int = 300):
             try:
                 t0 = time.time()
                 n, m = once()
-                print(f"bucket sync: {n} files checked, {m} days merged, in {time.time() - t0:.0f}s", flush=True)
+                print(f"bucket sync: {n} files checked, {m} merges made, in {time.time() - t0:.0f}s", flush=True)
                 for fn in AFTER_SYNC:   # before READY on the first pass, so waiting requests hit the cache
                     t0 = time.time()
                     fn()
