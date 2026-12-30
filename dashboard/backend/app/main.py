@@ -3,7 +3,7 @@
 Run:  uvicorn dashboard.backend.app.main:app --port 8000   (from the repository root)
 """
 from __future__ import annotations
-import asyncio, base64, hashlib, hmac, json, mimetypes, os, secrets
+import asyncio, base64, hashlib, hmac, json, mimetypes, os, secrets, time
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 from urllib.parse import parse_qs
 from pathlib import Path
@@ -23,7 +23,7 @@ async def wait_for_first_sync(request: Request, call_next):
     """On a fresh server, hold data requests until the first bucket sync is done, so nobody
     sees half-copied numbers (the app shows its saved copy meanwhile)."""
     if request.url.path.startswith("/api/") and not S.READY.is_set():
-        await asyncio.to_thread(S.READY.wait, 90)
+        await asyncio.to_thread(S.READY.wait, 120)
     return await call_next(request)
 
 # Optional password (set SM_PASSWORD when the dashboard is reachable from the internet).
@@ -93,11 +93,15 @@ if _PW:
 
 def _warm():
     """Compute the main pages once so the next visitor gets them from the cache."""
+    took = []
     for fn in (overview, paper.summary, paper.equity, paper.by_game, games.game_list, system):
         try:
+            t0 = time.time()
             fn()
+            took.append(f"{fn.__name__} {time.time() - t0:.1f}s")
         except Exception as e:  # a page that fails here fails visibly on request too
             print("pre-compute failed:", getattr(fn, "__name__", fn), e, flush=True)
+    print("pre-compute:", ", ".join(took), flush=True)
 
 
 @app.on_event("startup")

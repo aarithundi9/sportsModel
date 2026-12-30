@@ -234,11 +234,11 @@ def start_bucket_sync(every: int = 300):
                 t0 = time.time()
                 n, m = once()
                 print(f"bucket sync: {n} files checked, {m} days merged, in {time.time() - t0:.0f}s", flush=True)
-                READY.set()
-                for fn in AFTER_SYNC:
+                for fn in AFTER_SYNC:   # before READY on the first pass, so waiting requests hit the cache
                     t0 = time.time()
                     fn()
                     print(f"pre-computed pages in {time.time() - t0:.0f}s", flush=True)
+                READY.set()
             except Exception as e:  # keep serving even if a sync fails
                 print("bucket sync failed:", e, flush=True)
                 READY.set()
