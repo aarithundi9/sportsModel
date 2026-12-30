@@ -52,7 +52,7 @@ export default function Overview() {
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2" title="Cumulative paper P&L" subtitle="Settled games, in order of tip-off"
           right={<Link to="/paper" className="flex items-center gap-1 text-xs text-zinc-400 hover:text-zinc-200">Details <ArrowRight className="h-3 w-3" /></Link>}>
-          {data.equity.length ? <EquityChart data={data.equity} strategies={['S1', 'S1b', 'S2', 'S3', 'S4']} /> : <Empty>No settled trades yet.</Empty>}
+          {data.equity.length ? <EquityChart data={data.equity} strategies={['S1', 'S1b', 'S1s', 'S2', 'S3', 'S4']} /> : <Empty>No settled trades yet.</Empty>}
         </Card>
         <Card title="Coming up" subtitle="Tracked from 3 h before start" pad={false}>
           {data.upcoming.length ? (

@@ -5,7 +5,7 @@ import { STRAT_COLORS, cents, dateTime, marketName, money, tone } from '../lib/f
 import { Badge, Card, Empty, ErrorBox, Page, Select, Skeleton, Table, Tabs, td } from '../components/ui'
 import { EquityChart, StrategyCard } from '../components/strategy'
 
-const STRATS = ['S1', 'S1b', 'S2', 'S3', 'S4']
+const STRATS = ['S1', 'S1b', 'S1s', 'S2', 'S3', 'S4']
 
 export default function Paper() {
   const sum = useApi<Strategy[]>('paper/summary', { refetch: 60_000 })

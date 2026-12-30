@@ -16,12 +16,22 @@ PM = "https://gateway.polymarket.us/v1"
 STRATS = {
     "S1": dict(name="Maker longshot fade", desc="Rest orders 1¢ behind the best price, selling 2–10¢ longshots on in-game moneylines, spreads and totals."),
     "S1b": dict(name="Longshot fade, capped", desc="S1 with at most 2 orders per ladder per game (e.g. 2 of the 'over' totals), to limit correlated losses. From 2026-12-28."),
+    "S1s": dict(name="Longshot fade, spreads only", desc="S1's orders on spread markets only (no moneylines or totals), counted from 2026-12-30 ET. Kalshi history was positive on spreads in every season, not on moneylines."),
     "S2": dict(name="NBA late leader", desc="Buy the leader's moneyline with ≤3 min left in Q4 and a 10+ point lead."),
     "S3": dict(name="NFL cross-venue", desc="Buy on Polymarket when it is ≥2¢ plus fee below the Kalshi mid, in-game."),
     "S4": dict(name="Player-points under (maker)", desc="Rest orders selling the over on NBA player points props, from 1 h before tip through the game."),
 }
 TARGET_GAMES = 150
-SHADOW = {"S1b"}   # variants that repeat another strategy's trades: left out of totals
+SHADOW = {"S1b", "S1s"}   # variants that repeat another strategy's trades: left out of totals
+S1S_FROM = pd.Timestamp("2026-12-30 05:00", tz="UTC")   # 2026-12-30 00:00 ET (PREREG_PAPER.md)
+
+
+def _s1s_ids() -> set:
+    """S1 orders that count for S1s: spread markets, placed on or after S1S_FROM."""
+    o = S.stream("paper_orders", "id, market, ts", "WHERE action = 'place' AND strat = 'S1'")
+    if o.empty:
+        return set()
+    return set(o[o.market.str.startswith("asc-") & (o.ts >= S1S_FROM)].id)
 _fetch_lock, _last_fetch = threading.Lock(), {}
 
 
@@ -84,7 +94,8 @@ def fills() -> pd.DataFrame:
     f["start"] = f.event.map(g["start"])
     f["matchup"] = f.event.map(g["matchup"])
     f["league"] = f.event.str[:3]
-    return f.sort_values("ts")
+    s1s = f[(f.strat == "S1") & f.order.isin(_s1s_ids())].assign(strat="S1s")
+    return pd.concat([f, s1s], ignore_index=True).sort_values("ts")
 
 
 def _boot(g: pd.DataFrame, B=4000, seed=7):
@@ -135,14 +146,15 @@ def summary() -> list[dict]:
             r = g.pnl / g.cost
             sd = r.std(ddof=1)
             t = float(r.mean() / (sd / np.sqrt(len(r)))) if sd > 0 else None
-        placed = int(((orders.strat == k) & (orders.action == "place")).sum()) if not orders.empty else 0
+        placed = (len(_s1s_ids()) if k == "S1s" else
+                  int(((orders.strat == k) & (orders.action == "place")).sum()) if not orders.empty else 0)
         out.append(dict(strat=k, **meta, placed=placed, fills=int(len(d)), settled_fills=int(len(settled)),
                         games=int(len(g)), target_games=TARGET_GAMES,
                         paid=float(g.cost.sum()) if len(g) else 0.0, pnl=float(g.pnl.sum()) if len(g) else 0.0,
                         roi=roi, ci_lo=lo, ci_hi=hi, t=t,
                         open_pnl_fills=int(d.y.isna().sum()) if not d.empty else 0,
                         win_rate=float((settled.pnl > 0).mean()) if len(settled) else None,
-                        adverse=adverse(k) if k in ("S1", "S1b", "S4") else {}))
+                        adverse=adverse(k) if k in ("S1", "S1b", "S1s", "S4") else {}))
     return out
 
 
@@ -186,8 +198,7 @@ def fill_rows(strat: str | None = None, event: str | None = None, limit: int = 5
     f = fills()
     if f.empty:
         return []
-    if strat:
-        f = f[f.strat == strat]
+    f = f[f.strat == strat] if strat else f[f.strat != "S1s"]   # S1s rows repeat S1's own fills
     if event:
         f = f[f.event == event]
     cols = ["ts", "strat", "event", "matchup", "market", "side", "px", "qty", "cost", "fee", "how", "y", "pnl"]

@@ -160,7 +160,7 @@ def timeline(event: str) -> dict:
 
     from .paper import fills
     f = fills()
-    fr = f[f.event == event] if not f.empty else f
+    fr = f[(f.event == event) & (f.strat != "S1s")] if not f.empty else f
     orders = S.stream("paper_orders", "ts, strat, action, market, side, px, reason", "WHERE market LIKE ?", [f"%{event}%"])
     return dict(meta=meta, series=series, scores=S.records(sc),
                 fills=S.records(fr[["ts", "strat", "market", "side", "px", "qty", "cost", "how", "y", "pnl"]]) if len(fr) else [],
