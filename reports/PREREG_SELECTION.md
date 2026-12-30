@@ -101,3 +101,37 @@ of a blown lead, P(blow) = logistic(a + b·lead + c·seconds left), fitted on th
 - It is not used to choose or change anything in the running S2.
 - Possession is left out on purpose: the ESPN feed does not give it directly, and
   inferring it would add many choices.
+
+## Study 6 (new strategy): P1, settlement sweep after the final play
+
+Written 2026-12-30, before any post-game trade was summarized. (One game was opened only
+to see that post-game trades exist: 16 trades.)
+
+**Idea:** once the game has ended, the winner's contract is worth 100¢, but it can still
+trade below that until Kalshi settles it. Two reasons it might:
+- holders who sell to free up capital;
+- resting orders left by people who stopped watching.
+
+Buying the winner then is close to riskless. The risks are a result reversal, or our
+"final" being wrong (for example, a missed overtime).
+
+**Data:** Kalshi moneyline and spread trades with phase `post`, meaning after ESPN's final
+play by wall clock. Preseason excluded. Discovery and holdout as in Study 1.
+
+**Rule tested:** at least 120 seconds after the final play, take any trade where a taker
+bought the side that settled true at a price ≤ 99¢. Each such trade is a contract we could
+have bought instead.
+
+**Reported, per league and sample:**
+1. The share of games with at least one such trade.
+2. Contracts available per game at ≤ 99¢ and at ≤ 97¢, and the average price.
+3. Profit per contract (1 − price − taker fee), and total profit per game if we had taken
+   all of them.
+4. **Reversals:** trades on a market where ESPN's final score disagrees with Kalshi's
+   settlement. Each is listed.
+5. **Losers:** the volume of takers buying the side that settled false after the final
+   play. This shows how much of the post-game flow is noise.
+
+**Counts as worth a paper test if:** discovery shows at least 1¢ of profit per contract on
+at least 25% of games, the holdout agrees, and there are no reversals. The paper test then
+checks Polymarket, which settles differently.
