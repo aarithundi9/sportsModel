@@ -67,3 +67,22 @@ Spreads are positive in all four league-season cells; moneylines are not.
   samples have already been seen.
 - **How to test it:** it becomes a hypothesis for the live paper test, which has not looked
   at it (see "S1s" in `PREREG_SELECTION.md`).
+
+## Studies 2–4: S2, S3, S4 (not run, too little data to test filters)
+
+These were checked for whether a filter study could tell anything apart before any
+splitting was done. None of them can, so no splits were computed.
+
+| Strategy | History available | Why a filter study has no power |
+|---|---|---|
+| S2, NBA late leader (≤3 min, lead ≥10, buy at ~98¢) | Kalshi B1 entries: 233 discovery games | Profit depends on rare comebacks, and there is **1 loss in 233 games**. Any split puts that one game on one side, so its "result" is just where one comeback landed. It would take roughly 20 or more losses per group to compare groups, which is thousands of games. |
+| S3, NFL cross-venue | 36 holdout bets in total (PM_COMPARE.md) | Even before splitting, the CI includes 0. |
+| S4, maker under on NBA player points | No Kalshi props history; only our own Polymarket recording | That recording is S4's confirmation data. Using it to choose filters would break the paper test. |
+
+**What would help instead:**
+- **S2:** a better model of how often a 10-point lead with under 3 minutes left is blown,
+  for example using possession and timeouts. That model would be built from ESPN
+  play-by-play for every season, which has many more games than the Kalshi history. This
+  is fair-value work, not game selection.
+- **S4:** keep recording. Once it reaches its 150-game decision read, the games after that
+  can become the exploration set for a later study.
