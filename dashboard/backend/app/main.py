@@ -17,6 +17,15 @@ from . import store as S, paper, games, matchups
 app = FastAPI(title="sportsModel dashboard", docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.add_middleware(GZipMiddleware, minimum_size=2000)
 
+
+@app.middleware("http")
+async def wait_for_first_sync(request: Request, call_next):
+    """On a fresh server, hold data requests until the first bucket sync is done, so nobody
+    sees half-copied numbers (the app shows its saved copy meanwhile)."""
+    if request.url.path.startswith("/api/") and not S.READY.is_set():
+        await asyncio.to_thread(S.READY.wait, 90)
+    return await call_next(request)
+
 # Optional password (set SM_PASSWORD when the dashboard is reachable from the internet).
 # A small sign-in page sets a cookie that lasts a year, so a home-screen web app stays signed in.
 # HTTP Basic (any username, this password) still works for scripts.

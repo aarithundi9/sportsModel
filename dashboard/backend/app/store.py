@@ -125,21 +125,50 @@ def records(df: pd.DataFrame) -> list[dict]:
 
 
 AFTER_SYNC: list = []   # callables run after each sync (e.g. to pre-compute the main pages)
+READY = threading.Event()   # set once the first sync has finished (or when there is no bucket)
+
+# Finished days are merged into one file per stream and day, kept in the bucket under COMPACT,
+# so a fresh server downloads a few dozen files instead of thousands of small recorder parts.
+COMPACT = "live_compact/"
+QUIET_HOURS = 3             # a past day is merged once no new part has arrived for it in this long
+
+
+def _day_key(name: str) -> tuple[str, str] | None:
+    """('kalshi', 'date=2026-12-25') for '<stream>/date=2026-12-25/part-x.parquet', else None."""
+    bits = name.split("/")
+    if len(bits) == 3 and bits[1].startswith("date=") and bits[2].endswith(".parquet"):
+        return bits[0], bits[1]
+    return None
+
+
+def compact_day(files: list[Path], out: Path) -> None:
+    """Merge one day's parquet parts into one file (unreadable parts left out)."""
+    good = [str(f) for f in files if _readable(f)]
+    lst = "[" + ",".join("'" + f.replace("'", "''") + "'" for f in good) + "]"
+    tmp = out.with_suffix(".tmp")
+    duckdb.connect().execute(f"COPY (SELECT * FROM read_parquet({lst}, union_by_name=true)) "
+                             f"TO '{tmp}' (FORMAT parquet, COMPRESSION zstd)")
+    tmp.replace(out)
 
 
 def start_bucket_sync(every: int = 300):
     """If SM_GCS_LIVE=gs://bucket/prefix is set (hosted mode), copy new or changed recorder files
-    from the bucket into LIVE now and then every `every` seconds, in a background thread."""
+    from the bucket into LIVE now and then every `every` seconds, in a background thread.
+    Days already merged in the bucket come down as one file; older raw days get merged and uploaded."""
     src = os.environ.get("SM_GCS_LIVE")
     if not src:
+        READY.set()
         return
+    from datetime import datetime, timedelta, timezone
     from google.cloud import storage
     bucket, _, prefix = src.removeprefix("gs://").partition("/")
     prefix = prefix.rstrip("/") + "/" if prefix else ""
     client = storage.Client()
+    bkt = client.bucket(bucket)
 
-    def fetch(b):
-        dst = LIVE / b.name[len(prefix):]
+    def get(b, dst: Path):
+        if dst.exists() and dst.stat().st_size == b.size:
+            return
         dst.parent.mkdir(parents=True, exist_ok=True)
         tmp = dst.with_suffix(dst.suffix + ".part")
         b.download_to_filename(tmp)
@@ -147,26 +176,73 @@ def start_bucket_sync(every: int = 300):
 
     def once():
         from concurrent.futures import ThreadPoolExecutor
-        todo = [b for b in client.list_blobs(bucket, prefix=prefix) if not b.name.endswith("/")
-                and not ((LIVE / b.name[len(prefix):]).exists()
-                         and (LIVE / b.name[len(prefix):]).stat().st_size == b.size)]
+        raw: dict[tuple, list] = {}
+        other = []
+        for b in client.list_blobs(bucket, prefix=prefix):
+            if b.name.endswith("/"):
+                continue
+            rel = b.name[len(prefix):]
+            k = _day_key(rel)
+            (raw.setdefault(k, []) if k else other).append(b)
+        merged = {}   # (stream, day) -> blob, only when it covers every raw part of that day
+        for b in client.list_blobs(bucket, prefix=COMPACT):
+            k = _day_key(b.name[len(COMPACT):])
+            if k and k in raw and str(len(raw[k])) == (b.metadata or {}).get("n"):
+                merged[k] = b
+        jobs = [(b, LIVE / b.name[len(prefix):]) for b in other]
+        for k, blobs in raw.items():
+            d = LIVE / k[0] / k[1]
+            if k in merged:
+                jobs.append((merged[k], d / "all.parquet"))
+            else:
+                (d / "all.parquet").unlink(missing_ok=True)   # an older merge, now missing new parts
+                jobs += [(b, LIVE / b.name[len(prefix):]) for b in blobs]
         with ThreadPoolExecutor(32) as ex:
-            list(ex.map(fetch, todo))
-        return len(todo)
+            list(ex.map(lambda j: get(*j), jobs))
+        # a merged day: drop its raw parts here so nothing is counted twice
+        for k in merged:
+            for f in (LIVE / k[0] / k[1]).glob("*.parquet"):
+                if f.name != "all.parquet":
+                    f.unlink()
+        # merge finished days that are not merged yet, and upload them for the next server
+        now = datetime.now(timezone.utc)
+        today = now.strftime("date=%Y-%m-%d")
+        n_new = 0
+        for k, blobs in raw.items():
+            if k in merged or k[1] >= today or max(b.updated for b in blobs) > now - timedelta(hours=QUIET_HOURS):
+                continue
+            d = LIVE / k[0] / k[1]
+            files = sorted(f for f in d.glob("*.parquet") if f.name != "all.parquet")
+            if len(files) != len(blobs):
+                continue
+            try:
+                compact_day(files, d / "all.parquet")
+                ob = bkt.blob(f"{COMPACT}{k[0]}/{k[1]}/all.parquet")
+                ob.metadata = {"n": str(len(blobs))}
+                ob.upload_from_filename(d / "all.parquet")
+                for f in files:
+                    f.unlink()
+                n_new += 1
+            except Exception as e:
+                (d / "all.parquet").unlink(missing_ok=True)
+                print("merge failed:", k, e, flush=True)
+        return len(jobs), n_new
 
     def loop():
         while True:
             try:
                 t0 = time.time()
-                n = once()
-                print(f"bucket sync: {n} files updated in {time.time() - t0:.0f}s", flush=True)
+                n, m = once()
+                print(f"bucket sync: {n} files checked, {m} days merged, in {time.time() - t0:.0f}s", flush=True)
+                READY.set()
                 for fn in AFTER_SYNC:
                     t0 = time.time()
                     fn()
                     print(f"pre-computed pages in {time.time() - t0:.0f}s", flush=True)
             except Exception as e:  # keep serving even if a sync fails
                 print("bucket sync failed:", e, flush=True)
+                READY.set()
             time.sleep(every)
 
     LIVE.mkdir(parents=True, exist_ok=True)
-    threading.Thread(target=loop, daemon=True).start()   # serve at once; data fills in as it arrives
+    threading.Thread(target=loop, daemon=True).start()
