@@ -86,3 +86,33 @@ splitting was done. None of them can, so no splits were computed.
   is fair-value work, not game selection.
 - **S4:** keep recording. Once it reaches its 150-game decision read, the games after that
   can become the exploration set for a later study.
+
+## Study 6: P1, settlement sweep after the final play (new strategy idea)
+
+Script: `scripts/selection_p1.py`. Output: `reports/selection_p1.csv`.
+
+**Result: there is no opening for a taker.** At 2 minutes or more after the final play,
+takers almost never buy the winning side at 99¢ or less:
+
+| League / series | Discovery: games with any such trade | Holdout |
+|---|---|---|
+| NBA moneyline | 0 of 1,402 | 2 of 418 |
+| NBA spread | 3 of 1,402 | 5 of 418 |
+| NFL moneyline | 1 of 284 | 0 of 222 |
+| NFL spread | 6 of 284 | 1 of 222 |
+
+**The few hits are almost certainly data errors, not opportunities.** They carry huge
+volume at average prices of 56–87¢, which only makes sense while a game is still being
+played. ESPN's "final play" timestamp is probably early for those games. The 5 markets
+flagged as reversals are spreads within one point of the strike: the ESPN score used comes
+from a play slightly before the true end, not a changed result.
+
+**What does happen after the final:** losing contracts keep being bought at 1¢, about
+2,300 contracts per NBA game in discovery. Someone resting a bid on the winner at 99¢ earns
+roughly 1¢ per contract on that flow, or about $20 per game in total, shared by every maker
+in the queue. That is too small, and too dependent on queue position, to be worth a paper
+strategy.
+
+**Verdict:** Kalshi settles efficiently; winners are bid at 99¢ the moment a game ends.
+P1 is dropped, and no holdout decision was needed: it failed the discovery bar of ≥1¢ on
+≥25% of games.
