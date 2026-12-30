@@ -82,8 +82,18 @@ if _PW:
         return r
 
 
+def _warm():
+    """Compute the main pages once so the next visitor gets them from the cache."""
+    for fn in (overview, paper.summary, paper.equity, paper.by_game, games.game_list, system):
+        try:
+            fn()
+        except Exception as e:  # a page that fails here fails visibly on request too
+            print("pre-compute failed:", getattr(fn, "__name__", fn), e, flush=True)
+
+
 @app.on_event("startup")
 def _start_sync():
+    S.AFTER_SYNC.append(_warm)
     S.start_bucket_sync()
 HERE = Path(__file__).resolve().parent
 STREAMS = ["pm_quotes", "pm_book", "pm_events", "kalshi", "espn", "nba_pbp", "nba_box",

@@ -1,7 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient } from '@tanstack/react-query'
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
+import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 import '@fontsource-variable/inter'
 import './index.css'
 import App from './App'
@@ -28,12 +30,16 @@ const router = createBrowserRouter([
   },
 ])
 
-const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
+// Keep the last data seen on this device and show it at once on the next open (the server can take
+// a while to wake up); it is refreshed in the background. Kept up to 7 days.
+const WEEK = 7 * 24 * 3600 * 1000
+const qc = new QueryClient({ defaultOptions: { queries: { retry: 2, refetchOnWindowFocus: true, gcTime: WEEK, staleTime: 30_000 } } })
+const persister = createSyncStoragePersister({ storage: window.localStorage, key: 'sm-cache', throttleTime: 2000 })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <QueryClientProvider client={qc}>
+    <PersistQueryClientProvider client={qc} persistOptions={{ persister, maxAge: WEEK, buster: 'v1' }}>
       <RouterProvider router={router} />
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
   </StrictMode>,
 )

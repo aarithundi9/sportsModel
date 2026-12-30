@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useIsFetching } from '@tanstack/react-query'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import clsx from 'clsx'
-import { Activity, BookOpenCheck, LayoutDashboard, Menu, Moon, Radio, Sun, Swords, TrendingUp, X } from 'lucide-react'
+import { Activity, BookOpenCheck, Loader2, LayoutDashboard, Menu, Moon, Radio, Sun, Swords, TrendingUp, X } from 'lucide-react'
 import { useApi, type Game } from './lib/api'
 import { LiveDot } from './components/ui'
 
@@ -74,6 +75,26 @@ function ThemeToggle() {
   )
 }
 
+/** Shown when a refresh takes more than 2 s: usually the server waking up after a quiet spell. */
+function Waking() {
+  const n = useIsFetching()
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (!n) { setSlow(false); return }
+    const t = setTimeout(() => setSlow(true), 2000)
+    return () => clearTimeout(t)
+  }, [n])
+  if (!slow) return null
+  return (
+    <div className="fixed inset-x-0 bottom-4 z-50 flex justify-center px-4" style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="flex items-center gap-2 rounded-full bg-zinc-900/90 px-4 py-2 text-xs text-zinc-200 shadow-lg ring-1 ring-zinc-700 backdrop-blur">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        Updating · the server can take up to a minute to wake up
+      </div>
+    </div>
+  )
+}
+
 export default function App() {
   const [open, setOpen] = useState(false)
   const loc = useLocation()
@@ -97,6 +118,7 @@ export default function App() {
         </div>
         <div key={loc.pathname} className="animate-[fadein_.25s_ease]"><Outlet /></div>
       </main>
+      <Waking />
     </div>
   )
 }

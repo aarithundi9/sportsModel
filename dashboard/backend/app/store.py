@@ -124,6 +124,9 @@ def records(df: pd.DataFrame) -> list[dict]:
     return df.to_dict("records")
 
 
+AFTER_SYNC: list = []   # callables run after each sync (e.g. to pre-compute the main pages)
+
+
 def start_bucket_sync(every: int = 300):
     """If SM_GCS_LIVE=gs://bucket/prefix is set (hosted mode), copy new or changed recorder files
     from the bucket into LIVE now and then every `every` seconds, in a background thread."""
@@ -147,14 +150,20 @@ def start_bucket_sync(every: int = 300):
         todo = [b for b in client.list_blobs(bucket, prefix=prefix) if not b.name.endswith("/")
                 and not ((LIVE / b.name[len(prefix):]).exists()
                          and (LIVE / b.name[len(prefix):]).stat().st_size == b.size)]
-        with ThreadPoolExecutor(16) as ex:
+        with ThreadPoolExecutor(32) as ex:
             list(ex.map(fetch, todo))
         return len(todo)
 
     def loop():
         while True:
             try:
-                print(f"bucket sync: {once()} files updated", flush=True)
+                t0 = time.time()
+                n = once()
+                print(f"bucket sync: {n} files updated in {time.time() - t0:.0f}s", flush=True)
+                for fn in AFTER_SYNC:
+                    t0 = time.time()
+                    fn()
+                    print(f"pre-computed pages in {time.time() - t0:.0f}s", flush=True)
             except Exception as e:  # keep serving even if a sync fails
                 print("bucket sync failed:", e, flush=True)
             time.sleep(every)
