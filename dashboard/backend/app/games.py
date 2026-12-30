@@ -33,19 +33,20 @@ def game_list() -> pd.DataFrame:
     g["finished"] = (g.period == "FT") | g.closed.fillna(False).astype(bool)
     g["live"] = ~g.finished & g.period.fillna("").str.match(r"^(Q\d|OT|End|Half|H\d)")
     # final / latest score from ESPN
-    es = S.stream("espn", "ts, league, home, away, home_score, away_score, state, period, clock")
+    # one row per score line seen in play, with when it was first and last seen: ~1000x fewer rows
+    es = S.stream("espn", "league, home, away, home_score, away_score, min(ts) AS t0, max(ts) AS t1",
+                  "WHERE state IN ('in', 'post') GROUP BY league, home, away, home_score, away_score")
     g["score"] = None
     g["home_score"] = np.nan
     g["away_score"] = np.nan
     if not es.empty:
         es["h"], es["a"] = es.home.map(norm), es.away.map(norm)
-        es = es.sort_values("ts")
         for i, r in g.iterrows():
+            lo, hi = r.start - pd.Timedelta(hours=2), r.start + pd.Timedelta(hours=7)
             m = es[(es.league == r.league) & (es.h == norm(r.home)) & (es.a == norm(r.away))
-                   & (es.ts >= r.start - pd.Timedelta(hours=2)) & (es.ts <= r.start + pd.Timedelta(hours=7))
-                   & es.state.isin(["in", "post"])]
+                   & (es.t0 <= hi) & (es.t1 >= lo)]
             if len(m):
-                last = m.iloc[-1]
+                last = m.loc[m.t1.clip(upper=hi).idxmax()]   # the line seen last inside the window
                 try:
                     hs, as_ = float(last.home_score), float(last.away_score)
                 except (TypeError, ValueError):
