@@ -124,3 +124,22 @@ spread of per-game P&L (SD and worst game) and ROI, S1b vs S1, on the same games
 
 **Code change shipped with it (no rule change):** when two orders rest on the same market,
 one filling or cancelling no longer stops the book polling the other one needs.
+
+## Addition 2026-12-30: S1s, S1's spread-market orders only (written before S1's live results were split by market type)
+
+**Why:** in Kalshi history (`reports/a1_maker_fade.csv`), the live longshot maker fade was
+positive on spreads in all four league-season cells, and not on moneylines. Details are in
+`reports/SELECTION.md`, Study 1. That was not a pre-registered filter, and both Kalshi
+samples were seen, so this paper test is its confirmation.
+
+**Rule:** S1s is no new order. It is the subset of S1's orders placed on full-game spread
+markets (Polymarket slugs starting `asc-`). Moneyline (`aec-`) and totals (`tsc-`) orders
+are left out.
+
+**Count:** fresh, from S1 orders placed on or after 2026-12-30 00:00 ET. Earlier S1 orders
+stay out of S1s, even though they exist. Decision read after 150 games with at least one
+S1s fill. Same evaluation as S1: ROI with a game-clustered bootstrap CI, plus adverse
+selection.
+
+**What would count:** S1s's CI lower bound above 0. A larger ROI than S1's own moneyline
+orders over the same period is supporting evidence only.
