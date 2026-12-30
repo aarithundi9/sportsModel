@@ -157,6 +157,30 @@ def compact_day(files: list[Path], out: Path) -> None:
     tmp.replace(out)
 
 
+_share = None   # set in hosted mode: uploads a file the dashboard made, for the next fresh server
+
+
+def share(path: Path) -> None:
+    """Keep a small file the dashboard builds itself (e.g. resolved outcomes) in the bucket,
+    so a fresh server starts with it instead of rebuilding it."""
+    if _share is not None:
+        try:
+            _share(path)
+        except Exception as e:
+            print("share failed:", path.name, e, flush=True)
+
+
+def _merge_json(local: Path, incoming: Path) -> None:
+    import json
+    a = json.loads(local.read_text()) if local.exists() else {}
+    b = json.loads(incoming.read_text())
+    for k, v in b.items():
+        a.setdefault(k, v)
+    tmp = local.with_suffix(".tmp")
+    tmp.write_text(json.dumps(a))
+    tmp.replace(local)
+
+
 def start_bucket_sync(every: int = 300):
     """If SM_GCS_LIVE=gs://bucket/prefix is set (hosted mode), copy new or changed recorder files
     from the bucket into LIVE now and then every `every` seconds, in a background thread.
@@ -171,6 +195,8 @@ def start_bucket_sync(every: int = 300):
     prefix = prefix.rstrip("/") + "/" if prefix else ""
     client = storage.Client()
     bkt = client.bucket(bucket)
+    global _share
+    _share = lambda path: bkt.blob(f"{COMPACT}shared/{path.name}").upload_from_filename(path)
 
     def get(b, dst: Path):
         if dst.exists() and dst.stat().st_size == b.size:
@@ -240,6 +266,12 @@ def start_bucket_sync(every: int = 300):
                 for f in d.glob("*.parquet"):
                     if f not in want:
                         f.unlink()
+        for name, c in comp.items():      # files the dashboard shared: merged into the local copy
+            if name.startswith("shared/") and name.endswith(".json"):
+                tmp = LIVE / (name.rsplit("/", 1)[1] + ".in")
+                c.download_to_filename(tmp)
+                _merge_json(LIVE / name.rsplit("/", 1)[1], tmp)
+                tmp.unlink()
         with ThreadPoolExecutor(32) as ex:
             list(ex.map(lambda j: get(*j), jobs))
 

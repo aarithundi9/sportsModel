@@ -94,7 +94,7 @@ if _PW:
 def _warm():
     """Compute the main pages once so the next visitor gets them from the cache."""
     took = []
-    for fn in (overview, paper.summary, paper.equity, paper.by_game, games.game_list, system):
+    for fn in (games.game_list, paper.summary, paper.equity, paper.by_game, system, overview):
         try:
             t0 = time.time()
             fn()

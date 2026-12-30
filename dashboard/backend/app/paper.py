@@ -25,36 +25,46 @@ SHADOW = {"S1b"}   # variants that repeat another strategy's trades: left out of
 _fetch_lock, _last_fetch = threading.Lock(), {}
 
 
+def _fetch_outcome(ev: str):
+    """{market slug: 1.0 / 0.0 / None} for one Polymarket event, or None if the request failed."""
+    try:
+        r = requests.get(f"{PM}/events/slug/{ev}", timeout=10)
+        e = r.json().get("event", {}) if r.ok else {}
+    except (requests.RequestException, ValueError):
+        return None
+    res = {}
+    for m in e.get("markets") or []:
+        y = None
+        if m.get("status") == "MARKET_STATUS_RESOLVED":
+            try:
+                y = float(json.loads(m.get("outcomePrices") or "[]")[0])
+            except (ValueError, IndexError, TypeError):
+                pass
+        res[m["slug"]] = y
+    return res
+
+
 def outcomes(events: list[str]) -> dict:
     path = S.LIVE / "outcomes_cache.json"
-    c = json.loads(path.read_text()) if path.exists() else {}
-    done = set(game_list().query("finished").event) if events else set()
-    changed = False
-    for ev in events:
-        if ev in c and all(v is not None for v in c[ev].values()):
-            continue
-        if ev not in done or time.time() - _last_fetch.get(ev, 0) < 600:
-            continue
-        with _fetch_lock:
-            _last_fetch[ev] = time.time()
-            try:
-                r = requests.get(f"{PM}/events/slug/{ev}", timeout=15)
-                e = r.json().get("event", {}) if r.ok else {}
-            except (requests.RequestException, ValueError):
-                continue
-            res = {}
-            for m in e.get("markets") or []:
-                y = None
-                if m.get("status") == "MARKET_STATUS_RESOLVED":
-                    try:
-                        y = float(json.loads(m.get("outcomePrices") or "[]")[0])
-                    except (ValueError, IndexError, TypeError):
-                        pass
-                res[m["slug"]] = y
-            c[ev] = res
-            changed = True
-    if changed:
-        path.write_text(json.dumps(c))
+    with _fetch_lock:
+        c = json.loads(path.read_text()) if path.exists() else {}
+        done = set(game_list().query("finished").event) if events else set()
+        todo = [ev for ev in events
+                if not (ev in c and all(v is not None for v in c[ev].values()))
+                and ev in done and time.time() - _last_fetch.get(ev, 0) >= 600]
+        if todo:
+            from concurrent.futures import ThreadPoolExecutor
+            for ev in todo:
+                _last_fetch[ev] = time.time()
+            with ThreadPoolExecutor(16) as ex:
+                got = dict(zip(todo, ex.map(_fetch_outcome, todo)))
+            got = {k: v for k, v in got.items() if v is not None}
+            if got:
+                c.update(got)
+                tmp = path.with_suffix(".tmp")
+                tmp.write_text(json.dumps(c))
+                tmp.replace(path)
+                S.share(path)
     return {m: y for e in c.values() for m, y in e.items()}
 
 
