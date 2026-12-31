@@ -18,12 +18,26 @@ STRATS = {
     "S1b": dict(name="Longshot fade, capped", desc="S1 with at most 2 orders per ladder per game (e.g. 2 of the 'over' totals), to limit correlated losses. From 2026-12-28."),
     "S1s": dict(name="Longshot fade, spreads only", desc="S1's orders on spread markets only (no moneylines or totals), counted from 2026-12-30 ET. Kalshi history was positive on spreads in every season, not on moneylines."),
     "S2": dict(name="NBA late leader", desc="Buy the leader's moneyline with ≤3 min left in Q4 and a 10+ point lead."),
+    "S2m": dict(name="Late leader, model-cheap only", desc="S2's entries where the frozen 10-season blown-lead model says the price is below fair value after fees, counted from 2026-12-31 01:00 UTC."),
     "S3": dict(name="NFL cross-venue", desc="Buy on Polymarket when it is ≥2¢ plus fee below the Kalshi mid, in-game."),
     "S4": dict(name="Player-points under (maker)", desc="Rest orders selling the over on NBA player points props, from 1 h before tip through the game."),
 }
 TARGET_GAMES = 150
-SHADOW = {"S1b", "S1s"}   # variants that repeat another strategy's trades: left out of totals
+SHADOW = {"S1b", "S1s", "S2m"}   # variants that repeat another strategy's trades: left out of totals
 S1S_FROM = pd.Timestamp("2026-12-30 05:00", tz="UTC")   # 2026-12-30 00:00 ET (PREREG_PAPER.md)
+
+
+S2M_FROM = pd.Timestamp("2026-12-31 01:00", tz="UTC")   # PREREG_PAPER.md, S2m
+
+
+def _s2m_edge(info: str, cost_ps: float, fee_ps: float) -> float:
+    """Frozen Study 5 model: fair = 1 - logistic(-5.172 - 0.622 lead + 0.043 secs)."""
+    try:
+        d = json.loads(info)
+        z = -5.172 - 0.622 * float(d["lead"]) + 0.043 * float(d["secs"])
+    except (TypeError, ValueError, KeyError):
+        return np.nan
+    return 1 - 1 / (1 + np.exp(-z)) - cost_ps - fee_ps
 
 
 def _s1s_ids() -> set:
@@ -95,7 +109,11 @@ def fills() -> pd.DataFrame:
     f["matchup"] = f.event.map(g["matchup"])
     f["league"] = f.event.str[:3]
     s1s = f[(f.strat == "S1") & f.order.isin(_s1s_ids())].assign(strat="S1s")
-    return pd.concat([f, s1s], ignore_index=True).sort_values("ts")
+    s2 = f[(f.strat == "S2") & (f.ts >= S2M_FROM)]
+    if len(s2):
+        e = [_s2m_edge(i, c, fe / q) for i, c, fe, q in zip(s2["info"], s2.cost_ps, s2.fee, s2.qty)]
+        s2 = s2[np.array(e) > 0]
+    return pd.concat([f, s1s, s2.assign(strat="S2m")], ignore_index=True).sort_values("ts")
 
 
 def _boot(g: pd.DataFrame, B=4000, seed=7):
@@ -146,7 +164,7 @@ def summary() -> list[dict]:
             r = g.pnl / g.cost
             sd = r.std(ddof=1)
             t = float(r.mean() / (sd / np.sqrt(len(r)))) if sd > 0 else None
-        placed = (len(_s1s_ids()) if k == "S1s" else
+        placed = (len(_s1s_ids()) if k == "S1s" else len(d) if k == "S2m" else
                   int(((orders.strat == k) & (orders.action == "place")).sum()) if not orders.empty else 0)
         out.append(dict(strat=k, **meta, placed=placed, fills=int(len(d)), settled_fills=int(len(settled)),
                         games=int(len(g)), target_games=TARGET_GAMES,
@@ -198,7 +216,7 @@ def fill_rows(strat: str | None = None, event: str | None = None, limit: int = 5
     f = fills()
     if f.empty:
         return []
-    f = f[f.strat == strat] if strat else f[f.strat != "S1s"]   # S1s rows repeat S1's own fills
+    f = f[f.strat == strat] if strat else f[~f.strat.isin(["S1s", "S2m"])]   # these rows repeat S1's / S2's own fills
     if event:
         f = f[f.event == event]
     cols = ["ts", "strat", "event", "matchup", "market", "side", "px", "qty", "cost", "fee", "how", "y", "pnl"]
