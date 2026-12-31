@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { ArrowLeft, FileText, ShieldCheck } from 'lucide-react'
-import { useApi, type Research as R } from '../lib/api'
+import { useApi, type Research as R, type Strategy } from '../lib/api'
+import { StratChip } from '../components/strategy'
 import { day } from '../lib/format'
 import { Badge, Card, ErrorBox, Page, Skeleton, Tabs } from '../components/ui'
 
@@ -17,6 +18,8 @@ export default function Research() {
 function Registry() {
   const { data, error, isLoading } = useApi<R[]>('research')
   const reports = useApi<string[]>('reports')
+  const strats = useApi<Strategy[]>('paper/summary')
+  const name = (c: string) => strats.data?.find(x => x.strat === c)?.name
   const [f, setF] = useState<'all' | 'live' | 'fail' | 'mixed'>('all')
   const items = useMemo(() => (data ?? []).filter(d => f === 'all' || d.status === f), [data, f])
   const counts = (s: string) => (data ?? []).filter(d => d.status === s).length
@@ -28,6 +31,23 @@ function Registry() {
         { value: 'mixed', label: `Mixed ${counts('mixed')}` }, { value: 'fail', label: `No edge ${counts('fail')}` }]} />}>
       {error && <ErrorBox error={error} />}
       {isLoading && <Skeleton className="h-96" />}
+      {strats.data && (
+        <Card title="Paper strategies: what S1, S2… are" subtitle="Each live paper strategy and the research idea it came from. Tap a row for the write-up.">
+          <div className="divide-y divide-zinc-800/80">
+            {strats.data.map(x => (
+              <Link key={x.strat} to={x.origin ? `/research/${x.origin.report}` : '/paper'}
+                className="grid grid-cols-[3.5rem_1fr] gap-3 py-2.5 hover:bg-zinc-800/30 sm:grid-cols-[3.5rem_14rem_1fr]">
+                <div className="pt-0.5"><StratChip code={x.strat} /></div>
+                <div className="text-sm font-medium text-zinc-100">{x.name}</div>
+                <div className="col-start-2 text-xs text-zinc-400 sm:col-start-auto">
+                  {x.desc}
+                  {x.origin && <span className="mt-0.5 block text-emerald-300/80">From research: {x.origin.title}</span>}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </Card>
+      )}
       <div className="grid gap-4 md:grid-cols-2">
         {items.map(r => (
           <Link key={r.id} to={`/research/${r.report}`} className="group flex flex-col rounded-2xl border border-zinc-800/80 bg-zinc-900/75 backdrop-blur-sm card p-5 transition hover:border-zinc-700 hover:bg-zinc-900">
@@ -38,6 +58,11 @@ function Registry() {
             <div className="mt-1.5 font-medium text-zinc-100 group-hover:text-white">{r.title}</div>
             <p className="mt-1.5 text-sm text-zinc-400">{r.hypothesis}</p>
             <div className="mt-3 rounded-xl bg-zinc-950/60 px-3 py-2 text-sm text-zinc-200">{r.key}</div>
+            {r.paper?.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-zinc-400">
+                Paper-traded as {r.paper.map(c => <StratChip key={c} code={c} title={name(c)} />)}
+              </div>
+            )}
             <div className="mt-3 flex items-center gap-3 text-xs text-zinc-500">
               <span className="flex items-center gap-1"><FileText className="h-3.5 w-3.5" />{r.report}</span>
               {r.prereg && <span className="flex items-center gap-1 text-emerald-400/80"><ShieldCheck className="h-3.5 w-3.5" />Pre-registered</span>}

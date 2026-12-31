@@ -1,4 +1,6 @@
 import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, ReferenceLine } from 'recharts'
+import { Link } from 'react-router-dom'
+import { FlaskConical } from 'lucide-react'
 import type { EquityPoint, Strategy } from '../lib/api'
 import { STRAT_COLORS, cents, day, money, num, pct, tone, usd } from '../lib/format'
 import { Badge, Progress } from './ui'
@@ -26,6 +28,11 @@ export function StrategyCard({ s }: { s: Strategy }) {
         <Badge kind={v.kind}>{v.text}</Badge>
       </div>
       <p className="mt-2 text-xs leading-relaxed text-zinc-500">{s.desc}</p>
+      {s.origin && (
+        <Link to={`/research/${s.origin.report}`} className="mt-2 inline-flex items-center gap-1.5 self-start text-xs text-emerald-300/90 hover:text-emerald-200">
+          <FlaskConical className="h-3.5 w-3.5" />From research: {s.origin.title}
+        </Link>
+      )}
       <div className="mt-4 grid grid-cols-3 gap-3">
         <div>
           <div className="text-[11px] uppercase tracking-wider text-zinc-500">P&L</div>
@@ -100,5 +107,14 @@ export function Spark({ data, k = 'total' }: { data: EquityPoint[]; k?: string }
         <Area dataKey={k} type="monotone" stroke={c} strokeWidth={1.6} fill="url(#sp)" isAnimationActive={false} />
       </AreaChart>
     </ResponsiveContainer>
+  )
+}
+
+/** Small coloured chip for a paper strategy code (S1, S2m, ...). */
+export function StratChip({ code, title }: { code: string; title?: string }) {
+  return (
+    <span title={title} className="inline-flex items-center gap-1.5 rounded-full bg-zinc-800/80 px-2 py-0.5 text-[11px] font-semibold text-zinc-200">
+      <span className="h-2 w-2 rounded-full" style={{ background: STRAT_COLORS[code] }} />{code}
+    </span>
   )
 }

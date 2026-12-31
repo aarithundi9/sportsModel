@@ -14,13 +14,13 @@ from .games import game_list
 
 PM = "https://gateway.polymarket.us/v1"
 STRATS = {
-    "S1": dict(name="Maker longshot fade", desc="Rest orders 1¢ behind the best price, selling 2–10¢ longshots on in-game moneylines, spreads and totals."),
-    "S1b": dict(name="Longshot fade, capped", desc="S1 with at most 2 orders per ladder per game (e.g. 2 of the 'over' totals), to limit correlated losses. From 2026-12-28."),
-    "S1s": dict(name="Longshot fade, spreads only", desc="S1's orders on spread markets only (no moneylines or totals), counted from 2026-12-30 ET. Kalshi history was positive on spreads in every season, not on moneylines."),
-    "S2": dict(name="NBA late leader", desc="Buy the leader's moneyline with ≤3 min left in Q4 and a 10+ point lead."),
-    "S2m": dict(name="Late leader, model-cheap only", desc="S2's entries where the frozen 10-season blown-lead model says the price is below fair value after fees, counted from 2026-12-31 01:00 UTC."),
-    "S3": dict(name="NFL cross-venue", desc="Buy on Polymarket when it is ≥2¢ plus fee below the Kalshi mid, in-game."),
-    "S4": dict(name="Player-points under (maker)", desc="Rest orders selling the over on NBA player points props, from 1 h before tip through the game."),
+    "S1": dict(origin=dict(id="A1-maker", title="Longshot maker fade, in-game", report="REPORT.md"), name="Maker longshot fade", desc="Rest orders 1¢ behind the best price, selling 2–10¢ longshots on in-game moneylines, spreads and totals."),
+    "S1b": dict(origin=dict(id="A1-maker", title="Longshot maker fade, in-game", report="REPORT.md"), name="Longshot fade, capped", desc="S1 with at most 2 orders per ladder per game (e.g. 2 of the 'over' totals), to limit correlated losses. From 2026-12-28."),
+    "S1s": dict(origin=dict(id="S1-select", title="Picking games for the longshot fade", report="SELECTION.md"), name="Longshot fade, spreads only", desc="S1's orders on spread markets only (no moneylines or totals), counted from 2026-12-30 ET. Kalshi history was positive on spreads in every season, not on moneylines."),
+    "S2": dict(origin=dict(id="B1", title="Buy the NBA leader late", report="REPORT.md"), name="NBA late leader", desc="Buy the leader's moneyline with ≤3 min left in Q4 and a 10+ point lead."),
+    "S2m": dict(origin=dict(id="S2-history", title="Late leader on 10 pre-Kalshi seasons", report="SELECTION.md"), name="Late leader, model-cheap only", desc="S2's entries where the frozen 10-season blown-lead model says the price is below fair value after fees, counted from 2026-12-31 01:00 UTC."),
+    "S3": dict(origin=dict(id="S3", title="NFL cross-venue taker", report="PREREG_PAPER.md"), name="NFL cross-venue", desc="Buy on Polymarket when it is ≥2¢ plus fee below the Kalshi mid, in-game."),
+    "S4": dict(origin=dict(id="Props", title="NBA player props: calibration and ladders", report="PROPS.md"), name="Player-points under (maker)", desc="Rest orders selling the over on NBA player points props, from 1 h before tip through the game."),
 }
 TARGET_GAMES = 150
 SHADOW = {"S1b", "S1s", "S2m"}   # variants that repeat another strategy's trades: left out of totals

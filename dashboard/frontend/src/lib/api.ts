@@ -23,6 +23,7 @@ export type Strategy = {
   games: number; target_games: number; paid: number; pnl: number; roi: number | null
   ci_lo: number | null; ci_hi: number | null; t: number | null; open_pnl_fills: number
   win_rate: number | null; adverse: Record<string, number | null>
+  origin?: { id: string; title: string; report: string }
 }
 
 export type Game = {
@@ -53,4 +54,5 @@ export type Fill = {
 export type Research = {
   id: string; title: string; area: string; venue: string; hypothesis: string
   status: 'pass' | 'fail' | 'live' | 'mixed'; prereg: boolean; key: string; report: string; updated: string | null
+  paper: string[]
 }
