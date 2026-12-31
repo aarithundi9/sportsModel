@@ -135,3 +135,40 @@ have bought instead.
 **Counts as worth a paper test if:** discovery shows at least 1¢ of profit per contract on
 at least 25% of games, the holdout agrees, and there are no reversals. The paper test then
 checks Polymarket, which settles differently.
+
+## Study 7 (new strategy): M1, late-game moneyline vs a history win-probability model
+
+Written 2026-12-31, after Study 5 and before any Kalshi price was compared with this model.
+
+**Idea:** Study 5 found Kalshi prices 10+ point leads loosely (price vs model correlation
+0.30). M1 asks whether that holds for every late-game score, not only big leads.
+
+**Model (fitted on the ten pre-Kalshi ESPN seasons only, same game filters as Study 5):**
+- P(home wins) = logistic(a + b·z), with z = margin / sqrt(secs + 30).
+  - margin = home score − away score;
+  - secs = seconds left in the 4th quarter;
+  - a = home-court term; b = how much a lead counts per unit of z.
+- Fitted on every play in the 4th quarter with secs ≤ 360, regulation outcome. Overtime
+  counts as a win for whoever wins the game.
+- No team strength, possession or fouls.
+- Frozen once fitted. Its calibration on the history data is reported by decile.
+
+**Trade (Kalshi NBA discovery sample, KXNBAGAME, preseason excluded):**
+- Walk the plays with secs ≤ 360 in the 4th quarter. Act on each at play wallclock + 15 s
+  (same lag rule as B1).
+- Entry = the first play where the model says one side is cheap by ≥ X after the taker fee:
+  model P(team) − price − fee ≥ X.
+  - price = the first taker trade buying that side in the next 120 s (same fill rule as B1).
+- One entry per game; $100 per entry.
+- X ∈ {3¢, 5¢, 8¢}: three tests.
+
+**Decision:**
+- Discovery ROI with a game-clustered bootstrap (10,000).
+- A threshold passes if its one-sided p < 0.05/3.
+- Only the passing threshold with the lowest p goes to the holdout, once, and it must have
+  CI lower bound > 0 there.
+- If none passes, the holdout is not computed.
+
+**Expected failure mode, written down now:** without team strength the model will call the
+stronger team's opponent "cheap" whenever the scores are close. If M1 loses, that is the
+first explanation to check, and any fix would need a new pre-registration.
