@@ -207,3 +207,49 @@ entries, as in M1.
 - the market reacts faster than the 15-second ESPN lag;
 - the model ignores possession, fouls, timeouts and injuries during the game;
 - pregame lines from 2015–2023 may not describe 2025–26 scoring.
+
+## Study 9: what drives NFL results, and does it beat the closing line? (nflverse)
+
+Written 2026-12-31, after downloading nflverse (play-by-play 2015–2025, schedules with
+closing spreads and prices) and before computing any team stat or comparing anything with
+a line.
+
+**Split, fixed now:**
+- Discovery = seasons 2016–2021. 2015 only seeds the previous-season values.
+- Holdout = seasons 2022–2025, read once.
+- The 2026 season is the project's paper holdout and is not used.
+- Regular season and playoffs.
+
+**Team stats, from play-by-play:**
+- Plays = pass or rush, excluding kneels and spikes.
+- For each team and game: offense minus defense of
+  - points per game;
+  - EPA per play (EPA = expected points added, nflverse's `epa`);
+  - success rate (share of plays with EPA > 0);
+  - pass EPA per dropback;
+  - rush EPA per rush.
+- Entering each game, a team's value is its season-to-date average, shrunk toward its
+  previous-season average with a weight of 4 games: (n·current + 4·previous) / (n + 4),
+  where n = games played so far this season.
+
+**Part A (descriptive, the "what drives outcomes" question):**
+- For each stat, regress game margin (home − away) on the home-minus-away difference of
+  the entering values, plus a constant (home field).
+- Report the out-of-sample R² on the holdout for each stat alone, and for EPA split into
+  pass and rush.
+- No pass/fail; this is the learning part.
+
+**Part B (market test, one rule):**
+- Rating = the discovery-fitted regression of margin on the EPA-per-play difference
+  (Part A's EPA model).
+- Bet the side the rating favors when |predicted margin − closing spread| ≥ T,
+  with T ∈ {1.5, 3} points.
+- Measured by result against the spread at the recorded closing price (nflverse spread
+  odds; −110 where missing). Pushes are refunded.
+- A threshold passes if its ROI's one-sided p < 0.05/2 on discovery (game bootstrap).
+- Only the passing threshold with the lowest p goes to the holdout, once, and needs
+  CI lower bound > 0 there.
+- If none passes, the holdout result for Part B is not computed.
+
+**Expectation, written now:** published work finds closing NFL spreads already absorb EPA
+ratings, so Part B is expected to fail. Part A is expected to rank EPA above points.
