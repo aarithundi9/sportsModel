@@ -172,3 +172,38 @@ Written 2026-12-31, after Study 5 and before any Kalshi price was compared with 
 **Expected failure mode, written down now:** without team strength the model will call the
 stronger team's opponent "cheap" whenever the scores are close. If M1 loses, that is the
 first explanation to check, and any fix would need a new pre-registration.
+
+## Study 8 (new strategy): M2, M1 plus the pregame line
+
+Written 2026-12-31 while the pregame lines (`scripts/collect_espn_hist_odds.py`) were still
+downloading and before any of them were read. Follows M1's failure: M1's model had no
+team strength.
+
+**Model (fitted on history games that have a pregame spread, 2014–15 to 2022–23; ESPN has
+none for 2023–24; same game filters as Study 5):**
+- P(home wins) = logistic(a + b·z + c·v).
+  - margin = home score − away score;
+  - secs = seconds left in the 4th quarter;
+  - s = −spread = the home team's expected margin before the game (spread < 0 = home favored);
+  - z = margin / sqrt(secs + 30);
+  - v = s·(secs / 2880) / sqrt(secs + 30), the part of the pregame edge still to be played.
+- Fitted on every play in the 4th quarter (secs ≤ 720).
+- Frozen once fitted. Calibration on history is reported by decile, and so is M1's model on
+  the same plays, for comparison.
+
+**Trade:**
+- Same as M1 (KXNBAGAME discovery, preseason excluded, act at wallclock + 15 s, first
+  taker fill within 120 s, one entry per game, $100), with two differences:
+  - plays from the whole 4th quarter (secs ≤ 720);
+  - only games with an ESPN pregame spread in `data/espn/nba_odds.parquet`.
+- X ∈ {3¢, 5¢, 8¢}. A threshold passes if its one-sided p < 0.05/3. Only the passing
+  threshold with the lowest p goes to the holdout, once, and it needs CI lower bound > 0
+  there.
+
+**Also reported (descriptive):** Brier score of the market price vs the model on the
+entries, as in M1.
+
+**Expected failure modes, written down now:**
+- the market reacts faster than the 15-second ESPN lag;
+- the model ignores possession, fouls, timeouts and injuries during the game;
+- pregame lines from 2015–2023 may not describe 2025–26 scoring.
