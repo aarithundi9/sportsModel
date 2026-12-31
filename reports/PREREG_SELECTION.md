@@ -253,3 +253,74 @@ a line.
 
 **Expectation, written now:** published work finds closing NFL spreads already absorb EPA
 ratings, so Part B is expected to fail. Part A is expected to rank EPA above points.
+
+## Study 10: what drives an NBA player's points, and is the prop market already pricing it? (ESPN box scores)
+
+Written 2026-12-31, after downloading ESPN box scores for 14,660 games (2014–15 through
+today) and before fitting anything or comparing anything with a prop price.
+
+**Data:**
+- One row per player per game, from ESPN box scores.
+- Regular season and playoffs. Preseason dropped: 2025–26 games before Oct 21, 2025, and
+  anything ESPN marks as season type 1.
+- Seasons are named by the year they end (2024 = 2023–24). The 2024–25 regular season is
+  missing; there was no collector for it.
+
+**Sample:** player-games with minutes > 0, where the player has at least 3 earlier games
+this season. A prop is voided if the player doesn't play, so the model predicts points
+given that the player plays.
+
+**Split, fixed now:**
+- Discovery = seasons 2016–2021 (2015 only seeds the previous-season values).
+- Holdout = seasons 2022–2026, read once.
+- The current season (2027) is used only in Part B.
+
+**Features. Each uses only games before this one:**
+- `pts_s`, `min_s`, `ppm_s` (points per minute), `usg_s` ((FGA + 0.44·FTA + TOV) per
+  minute) and `ts_s` (points per (FGA + 0.44·FTA)) are season-to-date values, shrunk toward
+  last season: (n·current + 5·previous) / (n + 5), where n = earlier games this season. A
+  player with no previous season is shrunk toward the league average for players.
+- `min_l5`, `pts_l5`: average over the last 5 games.
+- `exp_pts` = `min_l5` × `ppm_s`.
+- `starter_last` = started the previous game.
+- `home`.
+- `b2b` = his team also played the day before.
+- `opp_def` = the opponent's points allowed per game to date minus the league average,
+  shrunk the same way.
+- `total`, `abs_spread`, `fav`: the pregame total, |spread| and whether his team is
+  favored. ESPN lines; the 2023–24 season has none, so those rows are dropped for M5 only.
+
+**Part A (descriptive, the "what drives points" question).** Nested OLS models, fit on
+discovery and scored on the holdout:
+- M0: `pts_s`.
+- M1: M0 + `min_s` + `min_l5`.
+- M2: M1 + `ppm_s` + `usg_s` + `ts_s` + `exp_pts`.
+- M3: M2 + `pts_l5` (recent form).
+- M4: M3 + `home` + `b2b` + `opp_def` + `starter_last`.
+- M5: M4 + `total` + `abs_spread` + `fav`.
+
+Reported for each step: holdout R², MAE, and the drop in mean squared error from the
+previous step, with a game-clustered 95% bootstrap CI. A step "adds information" if that CI
+excludes 0. M5 is compared with M4 on the same rows (seasons with lines only).
+
+**Expectations, written now:**
+- H1: minutes are the main driver. M1 adds the most after M0, and `min_l5` beats `min_s`.
+- H2: recent scoring form (`pts_l5`) adds less than 0.5 points of R² once minutes and
+  per-minute rates are in.
+- H3: home, rest and opponent each matter a little. `b2b` costs about 0.5 points.
+- H4: a higher game total raises points, and a bigger |spread| lowers them (blowouts cut
+  starters' minutes).
+
+**Part B (exploration on the recorded Polymarket US props, not a trading test):**
+- Distribution: points ~ negative binomial with mean = the M5 prediction (M4 where there's
+  no line), floored at 0.5. Its dispersion is fitted by maximum likelihood on discovery.
+- p_model = P(points ≥ N) for each recorded "Player N+ points" market.
+- Market price = mid of the last two-sided quote before the scheduled start, kept only if
+  the bid–ask spread is ≤ 10¢. Voided markets dropped.
+- Players matched by name to the ESPN box score of the same game. Unmatched markets are
+  dropped and counted.
+- Reported: Brier score of the market mid, of p_model and of their 50/50 average, with a
+  game-clustered CI for the difference model − market.
+- There's no pass/fail, because there are only about 40 games so far. If the 50/50 blend
+  beats the market with a CI excluding 0, a paper strategy gets its own pre-registration;
+  otherwise this is recorded as "market already prices it".
