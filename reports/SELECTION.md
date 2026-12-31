@@ -213,3 +213,41 @@ with entries in `reports/selection_m1_entries.parquet`.
 pregame Kalshi price) before it can be compared with the market. Study 5's S2 result is
 different: at a 10+ point lead with ≤3 minutes left, team strength matters much less, and
 the model's 10-season record agrees with S2's Kalshi result.
+
+## Study 8: M2, M1 plus the pregame line (new strategy idea)
+
+Script: `scripts/selection_m2.py`. Output: `reports/selection_m2.txt`, `reports/selection_m2.csv`.
+Pregame lines come from `scripts/collect_espn_hist_odds.py`: 11,326 of 12,650 history games
+have one. ESPN's "numberfire" projections were skipped, since they are not betting lines.
+
+**Model, fitted on history:**
+- 11,260 games, 1,352,625 plays in the 4th quarter.
+- P(home wins) = logistic(0.048 + 5.324·z + 10.13·v).
+  - z = margin / sqrt(secs + 30);
+  - v = pregame home edge × (secs / 2880) / sqrt(secs + 30);
+  - cluster standard errors 0.032, 0.083 and 0.70.
+- The pregame line clearly helps: on history, Brier 0.0841 vs M1's 0.0866, and log loss
+  0.265 vs 0.272. Calibration is good in every decile.
+
+**Kalshi discovery result (holdout not computed):**
+
+| Threshold X | Games | Avg price | Avg model | Win rate | ROI | 95% CI | p |
+|---|---|---|---|---|---|---|---|
+| 3¢ | 679 | 0.677 | 0.738 | 0.679 | −3.0% | [−9.4%, +3.7%] | 0.81 |
+| 5¢ | 590 | 0.652 | 0.735 | 0.664 | −1.3% | [−8.1%, +5.3%] | 0.65 |
+| 8¢ | 473 | 0.595 | 0.711 | 0.605 | −3.9% | [−12.2%, +4.5%] | 0.82 |
+
+- No threshold passes. Again the team wins about as often as the market price says, not as
+  often as the model says.
+- Market Brier 0.177 vs model 0.181 on the entries.
+
+**What this means:**
+- Score, clock and the pregame line are all public. Kalshi's late-game NBA moneyline
+  already prices them at least as well as a model fitted on 1.35 million plays.
+- The model's remaining "edges" are things it can't see: possession, fouls, timeouts,
+  injuries, and the 15 seconds of ESPN delay.
+- A public-data fair-value model is not a source of edge on Kalshi NBA moneylines. Edge,
+  if any, is in microstructure (who is forced to trade, and when), which is where S1 and
+  S2 look.
+
+**Verdict:** M2 is dropped.
