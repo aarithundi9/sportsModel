@@ -143,3 +143,27 @@ selection.
 
 **What would count:** S1s's CI lower bound above 0. A larger ROI than S1's own moneyline
 orders over the same period is supporting evidence only.
+
+## Addition 2026-12-31: S2m, S2's entries the history model calls cheap (written before S2's live entries were split by model edge)
+
+**Why:** Study 5 in `reports/SELECTION.md` fitted a model of a blown lead on ten NBA
+seasons before Kalshi (7,908 games). On the Kalshi B1 discovery entries, the model's fair
+value and the market price correlate only 0.30, and 46 of 233 entries had no model edge.
+S2m tests whether skipping those entries helps.
+
+**Model (frozen, fitted 2026-12-30, never refitted for this test):**
+- P(blow) = logistic(−5.172 − 0.622·lead + 0.043·secs).
+  - lead = points ahead at the trigger;
+  - secs = seconds left on the 4th-quarter clock, both as S2 logged them.
+- Fair value of the leader = 1 − P(blow).
+
+**Rule:** S2m is no new order. It is the subset of S2's fills where
+fair value − cost per share − fee per share > 0.
+
+**Count:** fresh, from S2 fills on or after 2026-12-31 01:00 UTC. Decision read after 150
+games with an S2m fill (that will take most of a season). Same evaluation as S2.
+
+**What would count:** S2m's CI lower bound above 0. A higher ROI than the S2 fills that
+S2m skips, over the same period, is supporting evidence only. Because S2 rarely loses, the
+two groups' win rates are expected to be indistinguishable for a long time; this is
+recorded so the result is not over-read.
