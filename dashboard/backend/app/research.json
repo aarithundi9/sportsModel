@@ -163,7 +163,8 @@
   "key": "Over premium +1.3¢ live (n.s.); ladders coherent; maker under is paper S4",
   "report": "PROPS.md",
   "paper": [
-   "S4"
+   "S4",
+   "S4p"
   ]
  },
  {
@@ -242,5 +243,19 @@
   "paper": [],
   "key": "Pass EPA ≫ rush EPA; points ≈ EPA (R² 13%); market line 20%; rating vs line −5%",
   "report": "NFL_DRIVERS.md"
+ },
+ {
+  "id": "S4-diag",
+  "title": "Why S4 is losing: a diagnosis",
+  "area": "Diagnosis",
+  "venue": "Polymarket",
+  "hypothesis": "S4's losses come from a specific kind of fill, not from overs being fairly priced.",
+  "status": "live",
+  "prereg": false,
+  "paper": [
+   "S4p"
+  ],
+  "key": "98% of the loss is in-game fills after price jumps; pre-tip fills ≈ fair; S4p tests cancel-at-tip",
+  "report": "S4_DIAGNOSIS.md"
  }
 ]

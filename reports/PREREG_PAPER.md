@@ -167,3 +167,23 @@ games with an S2m fill (that will take most of a season). Same evaluation as S2.
 S2m skips, over the same period, is supporting evidence only. Because S2 rarely loses, the
 two groups' win rates are expected to be indistinguishable for a long time; this is
 recorded so the result is not over-read.
+
+## Addition 2026-12-31: S4p, S4's fills before tip-off only (written after the diagnosis in S4_DIAGNOSIS.md)
+
+**Why:** `reports/S4_DIAGNOSIS.md` found that 98% of S4's loss comes from in-game fills
+where the price jumped through the resting order (adverse selection after baskets). A
+strategy that cancels every S4 order at the scheduled tip would have kept only pre-tip
+fills.
+
+**Rule:** S4p is no new order. It is the subset of S4's fills whose timestamp is before
+the game's scheduled start. This is exactly what an S4 that cancels at tip would have
+received, assuming the cancel lands at tip.
+
+**Count:** fresh, from S4 fills on or after 2026-12-31 20:00 UTC. The diagnosis used
+earlier fills, so they stay out. Decision read after 150 games with an S4p fill. Same
+evaluation as S4.
+
+**What would count:**
+- S4p's CI lower bound above 0.
+- If S4p's CI is entirely below 0, the pregame over premium is not tradable this way
+  either, and S4 is dropped at its 150-game read.
