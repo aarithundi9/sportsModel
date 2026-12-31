@@ -1,0 +1,83 @@
+Study 10: NBA player points. player-games in panel (>= 3 earlier games): 275134
+by season: 2015:22492, 2016:23205, 2017:22888, 2018:22661, 2019:26216, 2020:18912, 2021:23143, 2022:26064, 2023:25922, 2024:26291, 2025:1134, 2026:26749, 2027:9457
+
+Part A. rows: discovery 137025 (6653 games), holdout 106160 (5153 games)
+holdout points: mean 10.85, sd 8.87
+
+step adds                                          R2    MAE MSE drop vs previous [95% CI]
+M0   pts_s                                     0.5155  4.762                             
+M1   min_s+min_l5                              0.5344  4.640      +1.479 [+1.389, +1.572]
+M2   ppm_s+usg_s+ts_s+exp_pts                  0.5356  4.626      +0.098 [+0.076, +0.121]
+M3   pts_l5                                    0.5381  4.612      +0.197 [+0.166, +0.231]
+M4   home+b2b+opp_def+starter_last             0.5417  4.594      +0.280 [+0.248, +0.310]
+on rows with a pregame line (holdout 74551 rows, 3609 games):
+M4   (refit on these rows)                     0.5320  4.617
+M5   total+abs_spread+fav                      0.5330  4.610      +0.079 [+0.065, +0.092]
+
+Single features alone (fit on discovery, holdout R2):
+  pts_s         0.5155   corr with points +0.718
+  min_s         0.3871   corr with points +0.626
+  min_l5        0.3766   corr with points +0.617
+  ppm_s         0.3878   corr with points +0.623
+  usg_s         0.3537   corr with points +0.597
+  ts_s          0.0176   corr with points +0.143
+  exp_pts       0.5305   corr with points +0.728
+  pts_l5        0.5025   corr with points +0.709
+  home          -0.0033   corr with points +0.010
+  b2b           -0.0034   corr with points +0.002
+  opp_def       -0.0021   corr with points +0.035
+  starter_last  0.2357   corr with points +0.493
+  total         0.0022   corr with points +0.047
+  abs_spread    -0.0011   corr with points -0.001
+  fav           -0.0036   corr with points +0.009
+
+M5 coefficients (discovery fit; points per unit):
+  const         +1.8734
+  pts_s         +0.6011
+  min_s         -0.1057
+  min_l5        +0.0663
+  ppm_s         -5.1204
+  usg_s         +4.7698
+  ts_s          -0.3831
+  exp_pts       +0.2262
+  pts_l5        +0.1886
+  home          +0.2612
+  b2b           +0.2935
+  opp_def       +0.0969
+  starter_last  +0.8133
+  total         -0.0046
+  abs_spread    +0.0202
+  fav           -0.3358
+M5 effect of a 1-sd change (holdout sd):
+  pts_s         +3.772 pts (sd 6.275)
+  min_s         -0.840 pts (sd 7.950)
+  min_l5        +0.612 pts (sd 9.243)
+  ppm_s         -0.689 pts (sd 0.135)
+  usg_s         +0.593 pts (sd 0.124)
+  ts_s          -0.048 pts (sd 0.126)
+  exp_pts       +1.502 pts (sd 6.639)
+  pts_l5        +1.354 pts (sd 7.177)
+  home          +0.131 pts (sd 0.500)
+  b2b           +0.107 pts (sd 0.365)
+  opp_def       +0.355 pts (sd 3.662)
+  starter_last  +0.406 pts (sd 0.500)
+  total         -0.042 pts (sd 9.152)
+  abs_spread    +0.081 pts (sd 4.011)
+  fav           -0.168 pts (sd 0.500)
+
+Part B. negative-binomial dispersion alpha = 0.3132 (var = mu + alpha*mu^2), fit on discovery
+settled points markets with a pregame two-sided quote (spread <= 10c): 2398 in 36 games
+matched to a box score with >= 3 earlier games: 2367; unmatched or too few games: 31
+sanity: box-score points agree with settlement on 100.0% of markets
+markets 2367, games 36, players 237
+  Brier mid      0.1330
+  Brier p_model  0.1421
+  Brier p_blend  0.1352
+  Brier(market) - Brier(p_model) = -0.0091 [-0.0130, -0.0054]  (positive = p_model better)
+  Brier(market) - Brier(p_blend) = -0.0022 [-0.0041, -0.0004]  (positive = p_blend better)
+  correlation(mid, p_model) = 0.965; mean mid 0.367, mean p_model 0.348, mean outcome 0.360
+  model - mid in (-1.00, -0.10]: n  510  mean mid 0.726  mean model 0.566  won 0.712
+  model - mid in (-0.10, -0.03]: n  419  mean mid 0.536  mean model 0.473  won 0.549
+  model - mid in (-0.03, +0.03]: n  579  mean mid 0.277  mean model 0.278  won 0.271
+  model - mid in (+0.03, +0.10]: n  692  mean mid 0.132  mean model 0.192  won 0.118
+  model - mid in (+0.10, +1.00]: n  167  mean mid 0.131  mean model 0.256  won 0.126

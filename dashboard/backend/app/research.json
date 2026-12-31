@@ -257,5 +257,17 @@
   ],
   "key": "98% of the loss is in-game fills after price jumps; pre-tip fills ≈ fair; S4p tests cancel-at-tip",
   "report": "S4_DIAGNOSIS.md"
+ },
+ {
+  "id": "NBA-player-drivers",
+  "title": "What drives an NBA player's points",
+  "area": "Drivers",
+  "venue": "ESPN box scores + Polymarket US",
+  "hypothesis": "Minutes and per-minute rates drive points beyond a season average; a box-score model adds information to prop prices.",
+  "key": "Season avg explains 52%, all else +3 pts; ~46% noise. Market Brier 0.133 beats model 0.142",
+  "status": "fail",
+  "prereg": true,
+  "report": "NBA_PLAYER_DRIVERS.md",
+  "paper": []
  }
 ]
