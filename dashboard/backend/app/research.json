@@ -230,5 +230,17 @@
   "paper": [],
   "key": "Market forecast better in both versions (Brier 0.177 vs 0.181); no edge",
   "report": "SELECTION.md"
+ },
+ {
+  "id": "NFL-drivers",
+  "title": "What drives NFL results (EPA, passing vs rushing)",
+  "area": "Drivers",
+  "venue": "nflverse",
+  "hypothesis": "Efficiency stats (EPA per play, success rate) predict future margins better than points, and an EPA rating beats the closing spread.",
+  "status": "fail",
+  "prereg": true,
+  "paper": [],
+  "key": "Pass EPA ≫ rush EPA; points ≈ EPA (R² 13%); market line 20%; rating vs line −5%",
+  "report": "NFL_DRIVERS.md"
  }
 ]

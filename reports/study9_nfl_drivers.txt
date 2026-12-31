@@ -1,0 +1,18 @@
+games: discovery 1622, holdout 1139
+
+PART A: margin explained (R^2), fitted on discovery
+                     model                coefs  r2_discovery  r2_holdout
+           Points per game         [1.65, 0.71]      0.147614    0.131934
+              EPA per play        [1.54, 42.48]      0.138897    0.129344
+              Success rate         [1.65, 95.2]      0.107527    0.095236
+     Pass EPA per dropback        [1.55, 26.49]      0.130020    0.114459
+         Rush EPA per rush        [1.62, 26.93]      0.043762    0.061109
+           Pass + rush EPA [1.55, 24.05, 12.61]      0.138499    0.128968
+              Points + EPA   [1.64, 0.65, 3.31]      0.147672    0.132251
+Closing spread (benchmark)                   []           NaN    0.197644
+
+PART B (discovery only; holdout computed only if a threshold passes)
+rating: margin = 1.54 + 42.48 * EPA-per-play difference
+  T  bets  win_rate       roi        lo       hi      p  passes
+1.5  1028  0.490585 -0.046920 -0.106173 0.011985 0.9395   False
+3.0   552  0.479705 -0.070964 -0.150272 0.011556 0.9563   False
