@@ -175,3 +175,41 @@ thin. In recent seasons the lower bound dips just under break-even.
 is underpriced by roughly 1¢. Nothing changes in the running S2. A later paper variant
 could skip entries where the model edge is ≤ 0 (that would have skipped 46 of 233), but it
 needs its own pre-registration and fresh count.
+
+## Study 7: M1, late-game moneyline vs a history win-probability model (new strategy idea)
+
+Script: `scripts/selection_m1.py`. Output: `reports/selection_m1.txt`, `reports/selection_m1.csv`,
+with entries in `reports/selection_m1_entries.parquet`.
+
+**Model, fitted on the ten pre-Kalshi seasons:**
+- 12,568 games, 812,710 plays in the last 6 minutes of the 4th quarter.
+- P(home wins) = logistic(0.140 + 5.592·z), with z = margin / sqrt(secs + 30).
+  - margin = home score − away score; secs = seconds left.
+  - Cluster standard errors 0.033 and 0.090.
+- On history it is well calibrated in every decile (for example, model 0.578 vs actual
+  0.587 in the middle decile).
+
+**Kalshi discovery result (holdout not computed):**
+
+| Threshold X | Games | Avg price | Avg model | Win rate | ROI | 95% CI | p |
+|---|---|---|---|---|---|---|---|
+| 3¢ | 720 | 0.527 | 0.615 | 0.528 | −1.1% | [−14.0%, +13.0%] | 0.58 |
+| 5¢ | 650 | 0.524 | 0.630 | 0.534 | +0.7% | [−10.7%, +12.6%] | 0.46 |
+| 8¢ | 562 | 0.517 | 0.650 | 0.530 | −1.9% | [−11.9%, +8.4%] | 0.65 |
+
+- No threshold passes the bar (p < 0.017).
+- The team the model calls cheap wins almost exactly as often as the **market** price says,
+  not as often as the model says.
+- On these entries the market forecasts better: Brier score 0.169 vs the model's 0.177.
+  (Brier score = average of (forecast − outcome)², lower is better.)
+
+**Why, as predicted in the pre-registration:**
+- The model knows the score and the clock, but not which team is better. The market does.
+- The model's "edges" are mostly that missing information, not mispricing.
+- The model is most overconfident in close games: within 5 points it said 0.54, the price
+  said 0.43, and the team won 0.45.
+
+**Verdict:** M1 is dropped. A late-game model has to include team strength (for example the
+pregame Kalshi price) before it can be compared with the market. Study 5's S2 result is
+different: at a 10+ point lead with ≤3 minutes left, team strength matters much less, and
+the model's 10-season record agrees with S2's Kalshi result.
