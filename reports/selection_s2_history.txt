@@ -1,0 +1,37 @@
+games in file: 13481
+dropped, preseason / play-in / other: 831
+dropped, non-NBA teams (All-Star etc.): 13
+dropped, missing or broken score sequence: 69
+games with no trigger: 4660
+states: 7908
+leader losses: 24
+W = 0.9970  95% CI (Wilson) [0.9955, 0.9980]  (bootstrap [0.9957, 0.9981])
+break-even 0.9831 -> SUPPORTS S2
+logit P(blow): const=-5.172 (se 2.993), lead=-0.622 (se 0.154), secs=0.043 (se 0.016)
+Kalshi B1 discovery entries: 233
+  mean price 0.9818, mean model fair 0.9918, mean model edge after fee +0.87c
+  entries with model edge > 0: 187  (their realized win rate 0.9947, n=187)
+  corr(price, model fair) = 0.296
+
+by season
+        size  sum         W
+season                     
+2015     803  800  0.996264
+2016     809  808  0.998764
+2017     796  792  0.994975
+2018     796  794  0.997487
+2019     817  816  0.998776
+2020     609  607  0.996716
+2021     765  761  0.994771
+2022     849  849  1.000000
+2023     794  788  0.992443
+2024     870  869  0.998851
+
+by lead
+       size   sum         W
+lb                         
+10     1577  1563  0.991122
+11      902   895  0.992239
+12      566   566  1.000000
+13-14   804   802  0.997512
+15+    4059  4058  0.999754

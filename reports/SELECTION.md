@@ -116,3 +116,62 @@ strategy.
 **Verdict:** Kalshi settles efficiently; winners are bid at 99¢ the moment a game ends.
 P1 is dropped, and no holdout decision was needed: it failed the discovery bar of ≥1¢ on
 ≥25% of games.
+
+## Study 5: S2 checked against ten NBA seasons before Kalshi
+
+Script: `scripts/selection_s2_history.py`. Output: `reports/selection_s2_history.txt`, with
+one row per game in `reports/selection_s2_history_states.csv`. Pre-registered in
+`PREREG_SELECTION.md` before any of the data was read.
+
+**Data:** ESPN play-by-play for 2014–15 to 2023–24, 13,481 games downloaded.
+- Dropped 831 preseason, play-in and other games.
+- Dropped 13 games with non-NBA teams (All-Star games and the like).
+- Dropped 69 games whose score sequence does not end at the final score.
+- 4,660 games never reached the trigger. That leaves **7,908 states**, one per game.
+
+**A fix made after the first run, reported openly.** The first run counted any row where a
+score went down as "broken", which dropped 8,105 games. Looking at those games showed the
+cause: ESPN sometimes lists plays that share a clock time out of order (a free throw before
+its foul), so the score dips for one row. The data is fine. The script now uses the running
+maximum of each score. The first run gave the same verdict on 2,867 games: 6 losses,
+W = 0.9979, CI [0.9954, 0.9990].
+
+**Primary result:** the leader won 7,884 of 7,908 games.
+- W = **0.9970**, 95% CI [0.9955, 0.9980], against a break-even of 0.9831.
+- The CI lower bound is above break-even, so this is **independent support for S2**.
+- Every season's W is between 0.992 and 1.000.
+
+**Leads like S2's (descriptive, not pre-registered):** the pooled W is lifted by big leads
+(15+ points: 1 loss in 4,059). S2's Kalshi entries average an 11-point lead.
+
+| Subset | Games | Leader losses | W | 95% CI |
+|---|---|---|---|---|
+| Lead 10–11 | 2,479 | 21 | 0.9915 | [0.9871, 0.9945] |
+| Lead 10–14 | 3,849 | 23 | 0.9940 | [0.9910, 0.9960] |
+| Lead 10–11, 2021–24 seasons | 975 | 10 | 0.9897 | [0.9812, 0.9944] |
+
+Even at 10–11 points the leader wins more often than the price implies, but the margin is
+thin. In recent seasons the lower bound dips just under break-even.
+
+**Secondary: model of a blown lead.**
+- Fitted model: P(blow) = logistic(−5.17 − 0.622·lead + 0.043·seconds left).
+  - lead = points ahead at the trigger;
+  - seconds left = seconds on the 4th-quarter clock;
+  - standard errors 0.154 and 0.016.
+- Each extra point of lead cuts the odds of a blown lead by about half (e^−0.622 ≈ 0.54).
+- On the 233 Kalshi B1 discovery entries (lag 15, T 180, D 10):
+  - mean price 0.9818, mean model fair value 0.9918;
+  - **mean edge after fee +0.87¢ per contract**;
+  - 187 of 233 entries have a positive model edge (realized win rate 0.9947);
+  - the price and model fair value correlate only 0.30, so Kalshi prices these states loosely.
+
+**Caveats.**
+- The model knows nothing about possession, fouls or timeouts.
+- The ESPN clock is the state *at* the trigger. A real order goes in about 15 seconds later
+  and can miss the fill.
+- Comebacks may be getting a little more common (the 2023 season has the lowest W).
+
+**Verdict:** history agrees with S2's Kalshi result. A 10+ point lead with ≤3 minutes left
+is underpriced by roughly 1¢. Nothing changes in the running S2. A later paper variant
+could skip entries where the model edge is ≤ 0 (that would have skipped 46 of 233), but it
+needs its own pre-registration and fresh count.
