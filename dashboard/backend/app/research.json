@@ -281,5 +281,17 @@
   "prereg": true,
   "report": "NFL_REFS_WEATHER.md",
   "paper": []
+ },
+ {
+  "id": "NBA-endgame",
+  "title": "End-game fouling: extra points in the last 2 min",
+  "area": "Mechanics",
+  "venue": "ESPN play-by-play + Polymarket US",
+  "hypothesis": "Close games' final 2 minutes add points beyond pace (fouling, OT), and live totals underprice it.",
+  "key": "Within 3 pts: +7 pts over pace (15 vs 7.7); market Brier = model, already priced",
+  "status": "fail",
+  "prereg": true,
+  "report": "NBA_ENDGAME.md",
+  "paper": []
  }
 ]
