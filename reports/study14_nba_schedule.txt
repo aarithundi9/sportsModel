@@ -1,0 +1,33 @@
+games: discovery 7531, holdout 7006
+share of team-games on a back-to-back: 17.3%; median miles between games 426
+
+schedule only: holdout R2 0.0055 (n 7006)
+   const       +2.372  (se 0.186)
+   d_rest      -0.153  (se 0.237)
+   d_b2b       -1.471  (se 0.460)
+   d_3in4      -0.715  (se 0.320)
+   d_miles     +0.072  (se 0.271)
+   d_tz_east   +0.121  (se 0.254)
+   altitude    +2.128  (se 0.645)
+closing spread only: holdout R2 0.2065 (n 5274)
+   const       -0.009  (se 0.224)
+   line        +0.960  (se 0.032)
+spread + schedule: holdout R2 0.2060 (n 5274)
+   const       +0.025  (se 0.252)
+   line        +0.953  (se 0.033)
+   d_rest      -0.250  (se 0.304)
+   d_b2b       -0.414  (se 0.615)
+   d_3in4      -0.292  (se 0.441)
+   d_miles     +0.527  (se 0.355)
+   d_tz_east   -0.499  (se 0.332)
+   altitude    +1.122  (se 0.840)
+
+Raw: mean home margin minus the line (ATS residual) by situation, all seasons with a line:
+   home on b2b, away not          games   826  residual -0.08 [-1.02, +0.86]
+   away on b2b, home not          games  1327  residual -0.05 [-0.76, +0.65]
+   away at altitude (DEN/UTAH)    games   606  residual +0.48 [-0.56, +1.55]
+   away crossed 2+ zones east     games   483  residual -0.38 [-1.54, +0.77]
+
+Part B: rested team ATS vs opponent on b2b after 500+ miles (-110)
+   discovery 2015-2020: bets 401 (home 293 / away 108), cover 0.484, ROI -0.046 [-0.139, +0.044], p 0.836
+   fails discovery: holdout not computed

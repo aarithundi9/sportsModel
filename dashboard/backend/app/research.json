@@ -293,5 +293,17 @@
   "prereg": true,
   "report": "NBA_ENDGAME.md",
   "paper": []
+ },
+ {
+  "id": "NBA-schedule",
+  "title": "NBA rest, travel and altitude vs the spread",
+  "area": "Drivers",
+  "venue": "ESPN games + lines",
+  "hypothesis": "Back-to-backs, travel and altitude move margins beyond what the closing spread prices.",
+  "key": "B2B −1.5 pts, altitude +2.1 alone; with spread nothing significant; rested-team ATS −4.6%",
+  "status": "fail",
+  "prereg": true,
+  "report": "NBA_SCHEDULE.md",
+  "paper": []
  }
 ]
