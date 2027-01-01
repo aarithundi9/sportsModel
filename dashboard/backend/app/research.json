@@ -269,5 +269,17 @@
   "prereg": true,
   "report": "NBA_PLAYER_DRIVERS.md",
   "paper": []
+ },
+ {
+  "id": "NFL-refs-weather",
+  "title": "NFL referees and wind vs the total",
+  "area": "Drivers",
+  "venue": "nflverse",
+  "hypothesis": "Referee crews and weather move totals more than the closing line allows.",
+  "key": "Ref flag rate stable (r 0.71) but no points effect; wind 15+ under +7.7%, p 0.17",
+  "status": "fail",
+  "prereg": true,
+  "report": "NFL_REFS_WEATHER.md",
+  "paper": []
  }
 ]

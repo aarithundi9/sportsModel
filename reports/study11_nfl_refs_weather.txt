@@ -1,0 +1,55 @@
+Part A. games 3028 (2015-2025)
+mean flags per game 12.47, penalty yards 105.0; mean total - closing total +0.39
+
+Referee stability: correlation of each referee's average in even vs odd seasons
+(referees with >= 40 games; the higher, the more it's a real habit, not luck)
+  flags per game         r = +0.71 [+0.45, +0.85]  (27 referees)
+  penalty yards          r = +0.73 [+0.52, +0.86]  (27 referees)
+  total points           r = -0.33 [-0.72, +0.17]  (27 referees)
+  total - closing total  r = -0.22 [-0.67, +0.29]  (27 referees)
+
+Referees with >= 40 games, fewest to most flags:
+                games  flags  total  diff  over
+referee                                        
+Alan Eck           50  10.74  44.78  1.12  0.46
+Bill Vinovich     184  10.90  45.18 -0.48  0.43
+Scott Novak       112  11.59  45.37  0.11  0.48
+John Hussey       182  11.76  45.92  0.21  0.46
+Gene Steratore     48  11.81  45.79  0.27  0.46
+Land Clark         96  11.93  45.53  0.87  0.47
+Brad Allen        176  11.99  45.01  0.07  0.45
+Clay Martin       128  12.00  46.19  0.98  0.48
+Shawn Smith       130  12.14  47.46  2.36  0.49
+Brad Rogers        93  12.15  45.82  0.96  0.53
+Tra Blake          48  12.17  44.38  0.62  0.56
+Craig Wrolstad    180  12.22  45.58  0.01  0.48
+Tony Corrente     113  12.34  44.88 -1.05  0.46
+Ron Torbert       151  12.52  46.21  1.36  0.50
+Adrian Hill       113  12.66  44.51 -0.62  0.46
+Clete Blakeman    183  12.73  46.02  0.55  0.49
+Alex Kemp         133  12.74  45.97  0.45  0.50
+Walt Coleman       63  12.90  44.52 -0.67  0.52
+Jerome Boger      125  12.98  47.34  1.98  0.58
+Shawn Hochuli     131  13.06  45.14 -0.23  0.42
+John Parry         61  13.10  46.70  0.66  0.57
+Carl Cheffers     181  13.17  45.23 -0.55  0.49
+Peter Morelli      61  13.25  44.16 -0.91  0.43
+Ed Hochuli         50  13.68  44.90  0.42  0.52
+Terry McAulay      44  14.23  43.93 -1.40  0.48
+Jeff Triplette     46  14.43  48.76  4.70  0.57
+Walt Anderson      78  14.79  45.58 -0.17  0.49
+
+Weather (total - closing total; >0 = went over):
+  wind 0-9     games 1313  mean +1.00  over rate 0.519
+  wind 10-14   games  454  mean -1.57  over rate 0.403
+  wind 15+     games  228  mean -1.94  over rate 0.430
+  temp <32F    games  122  mean -0.67  over rate 0.484
+  temp 32-59   games  922  mean -0.03  over rate 0.467
+  temp 60+     games  951  mean +0.28  over rate 0.496
+  dome/closed  games  855  mean +1.32  over rate 0.502
+  closing total by wind bucket: 0-9 45.0, 10-14 44.4, 15+ 44.0
+
+Part B (ROI per 1 staked; p = one-sided bootstrap P(ROI <= 0))
+  R1 referee lean    discovery: bets  578  over share 0.55  win 0.498  ROI -0.018 [-0.098, +0.061]  p 0.678
+  R2 wind 15+ under  discovery: bets  139  over share 0.00  win 0.554  ROI +0.077 [-0.078, +0.234]  p 0.169
+  no rule passes discovery (p < 0.025): holdout not computed
