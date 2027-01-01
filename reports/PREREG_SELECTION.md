@@ -471,3 +471,39 @@ does blending help, and does the gap between them predict where the price goes n
 - Part B slope: small but positive, because ESPN updates per play and sometimes before
   thin Kalshi books.
 - Part C: fails after fees.
+
+## Study 12: NBA referee crews vs fouls, free throws and the total (ESPN officials)
+
+Written 2027-01-01, while the referee lists are still downloading and before looking at
+any of them.
+
+**Data:**
+- The 3 officials per game from ESPN `gameInfo.officials`.
+- From box scores: team fouls, free-throw attempts and points.
+- Pregame totals from ESPN lines.
+- Regular season and playoffs, 2015 through 2026 (the 2027 season is reserved as a
+  holdout, below).
+
+**Part A (descriptive):**
+- For each official with ≥ 100 games: mean total fouls, free-throw attempts and points
+  per game, and the mean of (points − closing total).
+- Stability: correlation of each official's average in even vs odd seasons, with a
+  bootstrap CI over officials.
+- Crew value for a game = the average of its 3 officials' values from earlier seasons
+  only, shrunk: Σ/(n + 50). How much of the game-to-game spread in free-throw attempts and
+  in (points − total) does it explain? Holdout R², fit on 2015–2020, scored on 2021–2026.
+
+**Part B (one rule):**
+- Crew lean = the shrunk average of (points − closing total) over the 3 officials' earlier
+  games. Bet the over if lean ≥ +1.5, the under if ≤ −1.5.
+- Priced at −110 (ESPN history has no total prices); pushes refunded.
+- Discovery = 2015–2020 (game bootstrap p < 0.05); holdout = 2021–2026 once, needing a
+  CI lower bound > 0.
+
+**Note:** NBA referee assignments are published about 9 a.m. ET on game day, so a crew
+rule is usable before tip.
+
+**Expectation, written now:**
+- Foul and free-throw tendencies are stable (split-half r > 0.4), like the NFL's.
+- The effect on points is small and mostly priced, so Part B is expected to fail. The
+  NFL version (Study 11) showed no points effect at all.
