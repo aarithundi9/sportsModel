@@ -54,6 +54,7 @@ const BADGE: Record<string, string> = {
   fail: 'bg-rose-500/10 text-rose-300 ring-rose-500/25',
   live: 'bg-sky-500/15 text-sky-300 ring-sky-500/30',
   mixed: 'bg-amber-500/15 text-amber-300 ring-amber-500/30',
+  info: 'bg-violet-500/15 text-violet-300 ring-violet-500/30',
   neutral: 'bg-zinc-800 text-zinc-300 ring-zinc-700',
   nba: 'bg-orange-500/15 text-orange-300 ring-orange-500/30',
   nfl: 'bg-indigo-500/15 text-indigo-300 ring-indigo-500/30',

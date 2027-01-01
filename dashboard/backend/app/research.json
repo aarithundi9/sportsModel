@@ -341,5 +341,20 @@
   "prereg": true,
   "report": "NBA_REFS_X_PLAYERS.md",
   "paper": []
+ },
+ {
+  "id": "Reaction-time",
+  "title": "How fast Kalshi reacts to a basket",
+  "area": "Mechanics",
+  "venue": "Kalshi + ESPN play-by-play",
+  "hypothesis": "Most of a basket's price move happens before ESPN's feed logs it (TV watchers lead the feed).",
+  "key": "29% before ESPN log, 66% by +5 s, 93% by +30 s; baskets move price 4.6¢",
+  "status": "info",
+  "prereg": true,
+  "report": "REACTION_TIME.md",
+  "paper": [
+   "S4",
+   "S4p"
+  ]
  }
 ]

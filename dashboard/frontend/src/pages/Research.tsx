@@ -8,7 +8,7 @@ import { StratChip } from '../components/strategy'
 import { day } from '../lib/format'
 import { Badge, Card, ErrorBox, Page, Skeleton, Tabs } from '../components/ui'
 
-const LABEL: Record<string, string> = { pass: 'Passed', fail: 'No edge', live: 'Paper trading', mixed: 'Mixed' }
+const LABEL: Record<string, string> = { pass: 'Passed', fail: 'No edge', live: 'Paper trading', mixed: 'Mixed', info: 'Descriptive' }
 
 export default function Research() {
   const { report } = useParams()
@@ -20,7 +20,7 @@ function Registry() {
   const reports = useApi<string[]>('reports')
   const strats = useApi<Strategy[]>('paper/summary')
   const name = (c: string) => strats.data?.find(x => x.strat === c)?.name
-  const [f, setF] = useState<'all' | 'live' | 'fail' | 'mixed'>('all')
+  const [f, setF] = useState<'all' | 'live' | 'fail' | 'mixed' | 'info'>('all')
   const items = useMemo(() => (data ?? []).filter(d => f === 'all' || d.status === f), [data, f])
   const counts = (s: string) => (data ?? []).filter(d => d.status === s).length
 
@@ -28,7 +28,7 @@ function Registry() {
     <Page title="Research" subtitle="Every idea tested so far, what it found, and the full write-up. ‘Pre-registered’ means the test was fixed in writing before looking at the holdout data."
       actions={<Tabs value={f} onChange={setF} options={[
         { value: 'all', label: `All ${data?.length ?? ''}` }, { value: 'live', label: `Paper trading ${counts('live')}` },
-        { value: 'mixed', label: `Mixed ${counts('mixed')}` }, { value: 'fail', label: `No edge ${counts('fail')}` }]} />}>
+        { value: 'mixed', label: `Mixed ${counts('mixed')}` }, { value: 'fail', label: `No edge ${counts('fail')}` }, { value: 'info', label: `Descriptive ${counts('info')}` }]} />}>
       {error && <ErrorBox error={error} />}
       {isLoading && <Skeleton className="h-96" />}
       {strats.data && (
