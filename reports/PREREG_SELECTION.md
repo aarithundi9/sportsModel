@@ -537,3 +537,35 @@ player points props could be mispriced on nights with high-free-throw crews.
 
 **Expectation, written now:** the interaction is positive but tiny, under 0.3 points for
 an 8-FTA player per crew sd. Too small to beat a 2¢-wide prop market.
+
+## Study 17: how fast does the Kalshi moneyline react to a basket? (descriptive)
+
+Written 2027-01-01, before measuring anything.
+
+**Idea:** S4 lost money because resting orders got hit right after baskets. Game notes
+assume a TV watcher is ahead of the market. Both depend on how quickly prices move after a
+score, and on whether they move before ESPN's feed even logs it.
+
+**Sample:**
+- Kalshi-era NBA games (preseason excluded) with play wallclocks (`nba_plays_rich`) and
+  KXNBAGAME trades.
+- Made 2- and 3-point field goals in quarters 1–4, with no other scoring play from 30 s
+  before to 120 s after ("isolated" baskets).
+- Price = the last trade at or before a time, as the scoring team's win probability: the
+  home YES price, or 1 − away YES, flipped for away baskets.
+- A point counts only if that trade is ≤ 60 s old.
+
+**Measures:**
+- For τ ∈ {−30, −10, −5, 0, +5, +10, +20, +30, +60, +120} seconds from ESPN's wallclock:
+  the mean move P(τ) − P(−30).
+- The share of the full move P(+120) − P(−30) done by each τ, with a game-clustered
+  bootstrap CI.
+- The same split by quarters 1–3 vs 4, and by 3-pointers vs 2s.
+
+**Reading:**
+- Share at τ = 0 = how much the market moved before ESPN logged the play.
+- Time to 50% = the reaction half-life.
+- No pass/fail.
+
+**Expectation:** most of the move (> 50%) happens by τ = 0, because ESPN's feed lags TV by
+several seconds. A TV watcher's head start is a few seconds at most, not minutes.
