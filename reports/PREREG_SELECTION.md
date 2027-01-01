@@ -324,3 +324,36 @@ excludes 0. M5 is compared with M4 on the same rows (seasons with lines only).
 - There's no pass/fail, because there are only about 40 games so far. If the 50/50 blend
   beats the market with a CI excluding 0, a paper strategy gets its own pre-registration;
   otherwise this is recorded as "market already prices it".
+
+## Study 11: NFL referees and weather vs the closing total (nflverse)
+
+Written 2027-01-01, after checking only which columns exist and how often they're filled
+(referee ~100%, wind/temp 66%, closing total and over/under prices ~100%). No effect has
+been computed yet.
+
+**Split:** discovery = seasons 2016–2021; holdout = 2022–2025, read once. 2015 only seeds
+the referee history. Regular season and playoffs.
+
+**Part A (descriptive):**
+- Penalties per game (accepted penalties and penalty yards, from play-by-play) by referee.
+- Is a referee's tendency stable? Correlation between each referee's average in even
+  seasons and in odd seasons (referees with ≥ 40 games), for penalties per game, total
+  points, and total points minus the closing total.
+- Weather: total points minus the closing total, by wind bucket (0–9, 10–14, 15+ mph,
+  outdoor or open-roof games) and by temperature bucket (< 32°F, 32–59, 60+), and domes.
+- No pass/fail.
+
+**Part B (market test, two rules, fixed now):**
+- R1, referee lean. Lean = Σ(total − closing total) over the referee's games in earlier
+  seasons only, divided by (n + 32), where n = that count of earlier games. Bet the over if
+  lean ≥ +1 point, the under if lean ≤ −1.
+- R2, wind. Outdoor or open-roof games with wind ≥ 15 mph: bet the under.
+- Priced at the recorded over/under odds (−110 where missing); pushes refunded.
+- A rule passes discovery if its ROI's one-sided p < 0.05/2 (game bootstrap).
+- Only the passing rule with the lowest p goes to the holdout, once, and needs a 95% CI
+  lower bound > 0 there. If none passes, the holdout is not computed.
+
+**Expectation, written now:** totals markets are thought to have priced in wind since the
+2010s, and referee effects on totals are small. Both rules are expected to fail. Part A is
+expected to show referee penalty tendencies are stable (split-half correlation > 0.3),
+while their effect on points is mostly noise.
