@@ -507,3 +507,33 @@ rule is usable before tip.
 - Foul and free-throw tendencies are stable (split-half r > 0.4), like the NFL's.
 - The effect on points is small and mostly priced, so Part B is expected to fail. The
   NFL version (Study 11) showed no points effect at all.
+
+## Study 16: do free-throw-heavy referee crews lift the points of free-throw-heavy players?
+
+Written 2027-01-01, after Study 12 (crews' free-throw habits carry over) and before
+computing anything for this question.
+
+**Idea:** a crew that calls more fouls should help most the players who draw fouls. If so,
+player points props could be mispriced on nights with high-free-throw crews.
+
+**Data:**
+- Study 10's player-game panel and its M4 model: points predicted from season average,
+  minutes, per-minute rates, recent form, home, back-to-back, opponent and starting.
+  M4 is fit on 2016–2021.
+- Crew FTA value `cv_fta` from Study 12: earlier seasons only, shrunk by 50 games. Games
+  without 3 named officials are dropped.
+- `fta_pg` = the player's season-to-date free-throw attempts per game, over earlier games
+  only (at least 3).
+
+**Test:**
+- resid = points − M4 prediction.
+- OLS: resid ~ cv_fta + fta_pg + cv_fta × fta_pg, fit on 2016–2021.
+- Question: is the interaction positive, with a game-clustered bootstrap CI excluding 0 on
+  discovery?
+- If so, score the same fitted model once on 2022–2026 and report the drop in MSE with a
+  game-clustered CI.
+- Effect size: the extra points for a player at 8 FTA per game when the crew is 1 sd above
+  average, vs an average crew.
+
+**Expectation, written now:** the interaction is positive but tiny, under 0.3 points for
+an 8-FTA player per crew sd. Too small to beat a 2¢-wide prop market.
