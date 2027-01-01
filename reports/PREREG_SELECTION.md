@@ -428,3 +428,46 @@ today). ESPN pregame spreads: 2015–2023 and 2025–2027 (2023–24 has none).
 **Expectation, written now:** rest and travel matter for the margin (about 1–2 points for a
 back-to-back), but the market has priced it for years, so the Part B rule is expected to
 fail. Altitude is expected to be the one feature still slightly underpriced.
+
+## Study 15: ESPN's own win probability vs the Kalshi moneyline
+
+Written 2027-01-01, before computing anything with ESPN's win probability. The only check
+so far: the ESPN series has one entry per play, in the same order as our play files (29 of
+30 recent games matched in length), so each entry takes its play's wallclock.
+
+**Idea:** ESPN publishes a win-probability model (built on score, time, possession and the
+pregame line). It's public but rarely used for trading. Is it better than the Kalshi price,
+does blending help, and does the gap between them predict where the price goes next?
+
+**Sample:**
+- Kalshi-era NBA games with an ESPN win-probability series, play wallclocks and KXNBAGAME
+  trades. Preseason excluded (`label_sample`).
+- Discovery/holdout split from `label_sample`.
+- Grid: every 60 seconds of wallclock from tip to the final play.
+- ESPN p = the home win probability of the last play at or before t.
+- Market p = the last trade in (t − 60 s, t], as the home team's YES price (or 1 − away
+  YES).
+- Grid points with no trade are dropped.
+
+**Part A (accuracy; discovery only, no pass/fail):**
+- Brier of the market, of ESPN and of their 50/50 average against the result.
+- The difference market − ESPN, with a game-clustered CI.
+- Split by quarters 1–3 and quarter 4/overtime.
+
+**Part B (lead–lag; discovery only):**
+- Regress the market's change from t to t + 120 s on the gap (ESPN − market) at t.
+- Game-clustered CI on the slope. A positive slope means the market moves toward ESPN.
+
+**Part C (one trading rule):**
+- At the first grid point where |ESPN − market| ≥ 0.08, buy the side ESPN favors.
+- Price = the first taker fill of that side in (t + 15 s, t + 135 s], with the Kalshi taker
+  fee; $100 per entry; one entry per game.
+- Passes discovery if the game-bootstrap p < 0.05. Only then is the holdout read, once,
+  needing a CI lower bound > 0.
+
+**Expectation, written now:**
+- The market's Brier is at least as good as ESPN's, because Kalshi sees the same score and
+  clock plus injuries and sharp money.
+- Part B slope: small but positive, because ESPN updates per play and sometimes before
+  thin Kalshi books.
+- Part C: fails after fees.
