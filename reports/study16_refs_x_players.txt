@@ -1,0 +1,10 @@
+player-games with a crew value: discovery 136083 (6609 games), holdout 105188 (5107 games)
+sd of crew FTA value 0.613; players' FTA per game: mean 1.79, 90th pct 3.86
+
+resid ~ cv_fta + fta_pg + cv_fta x fta_pg (discovery 2016-2021), game-clustered 95% CI:
+  const            -0.0870 [-0.1343, -0.0390]
+  cv_fta           +0.0227 [-0.0548, +0.1089]
+  fta_pg           +0.0476 [+0.0225, +0.0736]
+  cv_fta x fta_pg  -0.0057 [-0.0463, +0.0369]
+extra points with a +1 sd crew: player at 8 FTA/game -0.014 [-0.174, +0.161]; at 2 FTA/game +0.007
+interaction CI includes 0 (or is negative): holdout not computed

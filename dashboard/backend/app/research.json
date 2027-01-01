@@ -329,5 +329,17 @@
   "prereg": true,
   "report": "ESPN_WINPROB.md",
   "paper": []
+ },
+ {
+  "id": "NBA-refs-x-players",
+  "title": "Whistle-heavy crews × foul-drawing players",
+  "area": "Drivers",
+  "venue": "ESPN officials + box scores",
+  "hypothesis": "High free-throw crews lift points of players who draw many fouls, beyond the player model.",
+  "key": "Interaction −0.006 [−0.05, +0.04]; 8-FTA player +0.0 pts per crew sd",
+  "status": "fail",
+  "prereg": true,
+  "report": "NBA_REFS_X_PLAYERS.md",
+  "paper": []
  }
 ]
