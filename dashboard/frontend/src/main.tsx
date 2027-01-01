@@ -14,6 +14,7 @@ import GameDetail from './pages/GameDetail'
 import Matchups from './pages/Matchups'
 import Research from './pages/Research'
 import System from './pages/System'
+import Notes from './pages/Notes'
 
 const router = createBrowserRouter([
   {
@@ -25,6 +26,7 @@ const router = createBrowserRouter([
       { path: 'matchups', element: <Matchups /> },
       { path: 'research', element: <Research /> },
       { path: 'research/:report', element: <Research /> },
+      { path: 'notes', element: <Notes /> },
       { path: 'system', element: <System /> },
     ],
   },

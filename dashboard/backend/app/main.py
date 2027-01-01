@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from . import store as S, paper, games, matchups
+from . import store as S, paper, games, matchups, notes
 
 app = FastAPI(title="sportsModel dashboard", docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.add_middleware(GZipMiddleware, minimum_size=2000)
@@ -216,6 +216,21 @@ def research():
         f = S.REPORTS / it["report"]
         it["updated"] = pd.Timestamp(f.stat().st_mtime, unit="s", tz="UTC").isoformat() if f.exists() else None
     return items
+
+
+@app.get("/api/notes")
+def notes_list():
+    return notes.all_notes()
+
+
+@app.post("/api/notes")
+async def notes_add(request: Request):
+    body = await request.json()
+    text = str(body.get("text", "")).strip()
+    if not text:
+        raise HTTPException(400, "empty note")
+    tags = [str(t) for t in body.get("tags") or []]
+    return await asyncio.to_thread(notes.add, str(body.get("game", "")), text, tags)
 
 
 @app.get("/api/reports")

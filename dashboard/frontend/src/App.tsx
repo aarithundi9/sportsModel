@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useIsFetching } from '@tanstack/react-query'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import clsx from 'clsx'
-import { Activity, BookOpenCheck, Loader2, LayoutDashboard, Menu, Moon, Radio, Sun, Swords, TrendingUp, X } from 'lucide-react'
+import { Activity, BookOpenCheck, Loader2, LayoutDashboard, Menu, NotebookPen, Moon, Radio, Sun, Swords, TrendingUp, X } from 'lucide-react'
 import { useApi, type Game } from './lib/api'
 import { LiveDot } from './components/ui'
 
@@ -12,6 +12,7 @@ const NAV = [
   { to: '/games', label: 'Games', icon: Radio },
   { to: '/matchups', label: 'Matchups', icon: Swords },
   { to: '/research', label: 'Research', icon: BookOpenCheck },
+  { to: '/notes', label: 'Game notes', icon: NotebookPen },
   { to: '/system', label: 'System', icon: Activity },
 ]
 
