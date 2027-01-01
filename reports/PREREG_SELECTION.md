@@ -357,3 +357,39 @@ the referee history. Regular season and playoffs.
 2010s, and referee effects on totals are small. Both rules are expected to fail. Part A is
 expected to show referee penalty tendencies are stable (split-half correlation > 0.3),
 while their effect on points is mostly noise.
+
+## Study 13: NBA end-game fouling, and do live totals price it? (ESPN play-by-play)
+
+Written 2027-01-01, before computing any end-game statistic. (Study 12, on NBA referee
+crews, will be written once its data finishes downloading.)
+
+**Idea:** in a close game, the trailing team fouls on purpose to stop the clock. That means
+free throws and extra possessions, so the last 2 minutes produce more points than the
+game's normal pace. A live total market that projects normal pace would be too low.
+
+**State:** the first 4th-quarter play with the clock at ≤ 2:00. Margin m = |home − away|
+there, from the cummax-cleaned score (as in Study 5). Regular season and playoffs,
+2015–2024.
+- End points = all points from that state to the end of the game, overtime included (Kalshi
+  and Polymarket totals include overtime).
+- Pace = the same game's 4th-quarter points from 12:00 to 2:00, divided by 10 minutes,
+  times 2 minutes.
+- Extra = end points − pace.
+
+**Part A (descriptive):**
+- For margin buckets 0, 1–3, 4–6, 7–10, 11–15 and 16+: mean end points, mean pace, mean
+  extra with a game-bootstrap CI, the share of games going to overtime, and free throws
+  per game in the window.
+- Reported separately for 2015–2019 and 2020–2024, to see whether it's stable.
+- **Expectation:** extra > +4 points in the 1–6 buckets; tied games (0) highest because of
+  overtime; 16+ near 0 or negative (garbage time).
+
+**Part B (exploration on the 40 Polymarket US games recorded so far, not a trading test):**
+- Model: the empirical distribution of end points, by margin bucket, from 2015–2024.
+- Market: for each full-game "Over X total points" market, the last two-sided quote in the
+  60 seconds before the state's wallclock (from ESPN play wallclocks), spread ≤ 10¢.
+- p_model = share of history games in the same bucket with end points ≥ X + 0.5 − current
+  total.
+- Compare the market mid with p_model: mean gap, and Brier scores with a game-clustered CI.
+  This is a small sample, so it's a look only; a positive finding would need its own
+  pre-registered paper test.
