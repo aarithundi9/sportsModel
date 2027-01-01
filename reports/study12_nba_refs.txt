@@ -1,0 +1,31 @@
+games with 3 officials and a box score: 13943 (2015-2026); officials: 132
+per game: fouls 38.1, FTA 43.3, points 218.4; points - closing total +0.38 (games with a line: 8476)
+
+Stability: each official's average in even vs odd seasons (>= 100 games total)
+  fouls per game           r = +0.74 [+0.56, +0.86]  (89 officials)
+  free-throw attempts      r = +0.74 [+0.58, +0.85]  (89 officials)
+  total points             r = +0.91 [+0.88, +0.95]  (89 officials)
+  points - closing total   r = +0.17 [-0.09, +0.40]  (78 officials)
+
+Officials with >= 300 games: 5 lowest and 5 highest free-throw games
+                  games  fouls    fta     pts  diff
+ref                                                
+Ron Garretson       318  34.96  38.45  208.09 -1.26
+Bennie Adams        317  36.79  40.71  208.58 -1.90
+Mike Callahan       362  37.16  41.24  208.23 -1.89
+Derek Richardson    459  36.97  41.35  216.29  0.09
+Mark Ayotte         412  37.12  41.72  213.89 -0.09
+Jason Goldenberg    357  39.71  45.25  225.22  1.51
+J.B. DeRosa         352  39.34  45.69  225.76  1.31
+Natalie Sago        353  39.27  45.74  225.88  1.53
+Jacyn Goble         503  39.86  46.41  225.17  2.54
+Mitchell Ervin      578  40.20  46.42  223.24  2.91
+
+Crew value (earlier seasons only, shrunk by 50 games) vs tonight's game, holdout 2021-2026:
+  fta    slope +1.17 (1.0 = crew value fully carries over); holdout R2 0.0210; sd of crew value 0.63
+  fouls  slope +1.24 (1.0 = crew value fully carries over); holdout R2 0.0289; sd of crew value 0.48
+  diff   slope +0.11 (1.0 = crew value fully carries over); holdout R2 0.0003; sd of crew value 0.67
+
+Part B: crew lean |lean| >= 1.5 (share of games with a lean that big: 0.025)
+  discovery 2015-2020: bets 75 (over 49), win 0.453, ROI -0.135 [-0.338, +0.069], p 0.899
+  fails discovery: holdout not computed

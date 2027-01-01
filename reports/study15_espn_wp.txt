@@ -1,0 +1,14 @@
+games with an aligned ESPN series: 1924; with Kalshi trades too: 1924
+
+Part A (discovery): 193508 grid points in 1392 games
+  all    n 193508  Brier market 0.1465  ESPN 0.1517  blend 0.1473 | market-ESPN -0.0052 [-0.0080,-0.0022] | market-blend -0.0008 [-0.0023,+0.0007]
+  Q1-Q3  n 146213  Brier market 0.1639  ESPN 0.1699  blend 0.1649 | market-ESPN -0.0061 [-0.0095,-0.0027] | market-blend -0.0011 [-0.0027,+0.0007]
+  Q4/OT  n  47295  Brier market 0.0929  ESPN 0.0955  blend 0.0929 | market-ESPN -0.0026 [-0.0047,-0.0005] | market-blend -0.0000 [-0.0011,+0.0010]
+  (positive difference = the second forecast is better than the market)
+
+Part B: market move over next 120 s on gap (no intercept): slope +0.066 [+0.060, +0.072], n 192152
+  mean |gap| 0.059; share of points with |gap| >= 0.08: 0.274
+
+Part C (discovery): entries 1261, avg price 0.414, won 0.424, avg ESPN-market gap +0.107, ROI -0.045 [-0.120, +0.034], p 0.872
+  trigger period: Q1:1053, Q2:151, Q3:38, Q4:19
+  fails discovery: holdout not computed

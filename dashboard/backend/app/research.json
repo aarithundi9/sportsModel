@@ -305,5 +305,29 @@
   "prereg": true,
   "report": "NBA_SCHEDULE.md",
   "paper": []
+ },
+ {
+  "id": "NBA-refs",
+  "title": "NBA referee crews: fouls, free throws, totals",
+  "area": "Drivers",
+  "venue": "ESPN officials + box scores",
+  "hypothesis": "Referee crews have stable whistle styles that move totals beyond the closing line.",
+  "key": "Foul/FTA habits stable (r 0.74) and carry over; no effect vs total; crew lean −13.5%",
+  "status": "fail",
+  "prereg": true,
+  "report": "NBA_REFS.md",
+  "paper": []
+ },
+ {
+  "id": "ESPN-winprob",
+  "title": "ESPN win probability vs the Kalshi price",
+  "area": "Models",
+  "venue": "ESPN + Kalshi",
+  "hypothesis": "ESPN's public win-probability model adds information to the live Kalshi moneyline.",
+  "key": "Market Brier 0.147 beats ESPN 0.152; blend no help; gap trade −4.5%",
+  "status": "fail",
+  "prereg": true,
+  "report": "ESPN_WINPROB.md",
+  "paper": []
  }
 ]

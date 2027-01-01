@@ -66,7 +66,7 @@ def build():
             continue
         n_tr += 1
         hp = hp.sort_values("ts")[["ts", "ph"]]
-        y = int(gr.home_score > gr.away_score)
+        y = int(float(gr.home_score) > float(gr.away_score))   # scores are stored as text
         t = pd.date_range(s.wallclock.iloc[0].ceil("min"), s.wallclock.iloc[-1], freq="60s")
         if len(t) < 10:
             continue
