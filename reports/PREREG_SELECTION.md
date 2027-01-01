@@ -393,3 +393,38 @@ there, from the cummax-cleaned score (as in Study 5). Regular season and playoff
 - Compare the market mid with p_model: mean gap, and Brier scores with a game-clustered CI.
   This is a small sample, so it's a look only; a positive finding would need its own
   pre-registered paper test.
+
+## Study 14: NBA schedule and travel (rest, back-to-backs, miles, altitude) vs the spread
+
+Written 2027-01-01, before computing any schedule feature.
+
+**Data:** the game tables used in Study 10 (regular season and playoffs, 2015 through
+today). ESPN pregame spreads: 2015–2023 and 2025–2027 (2023–24 has none).
+
+**Features, for each team entering a game:**
+- `rest` = days since its last game, capped at 4.
+- `b2b` = played yesterday.
+- `3in4` = this is its 3rd game in 4 days.
+- `miles` = great-circle distance from the arena of its last game to tonight's arena.
+- `tz_east` = time zones crossed eastward since the last game.
+- `altitude` = away team playing at Denver or Utah.
+- Arenas are the home team's, with coordinates fixed per team. International and neutral
+  sites are treated as the home arena; they're few and disclosed.
+- Each feature enters as home minus away (altitude is away-only).
+
+**Part A (descriptive):**
+- OLS of the home margin on the differences, with and without the closing spread, fit on
+  discovery (2015–2020) and reported with holdout (2021–2027) R².
+- The key number is each feature's coefficient once the spread is in the model, which
+  shows how much it adds beyond the market.
+
+**Part B (one rule):**
+- Bet the rested team against the spread when its opponent is on the second night of a
+  back-to-back, the rested team had ≥ 1 day off, and the tired team traveled ≥ 500 miles.
+- Priced at −110 (ESPN history has no spread prices); pushes refunded.
+- Discovery = 2015–2020 (one-sided p < 0.05 by game bootstrap); if it passes, holdout =
+  2021–2027 once, needing a CI lower bound > 0.
+
+**Expectation, written now:** rest and travel matter for the margin (about 1–2 points for a
+back-to-back), but the market has priced it for years, so the Part B rule is expected to
+fail. Altitude is expected to be the one feature still slightly underpriced.
